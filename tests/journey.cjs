@@ -139,6 +139,10 @@ async function finale(page) {
     for (const [piece, position] of [[1, "left"], [2, "right"], [3, "middle"]]) {
         await button(page, "Postcard piece " + piece).press("Enter");
         await button(page, "Place in the " + position + " of the frame").press("Enter");
+        if (piece < 3) {
+            await page.waitForFunction(label => document.activeElement?.getAttribute("aria-label") === label,
+                "Postcard piece " + (piece+1));
+        }
     }
     await heading(page, "Ogy comes to life");
     await back(page);
@@ -154,7 +158,20 @@ async function journey(page) {
     await click(page.getByRole("navigation", { name: "Stations" }), "Ellezelles");
 
     await click(page, "Play puzzle →");
+    await page.locator(".pz-title:focus").waitFor();
     await page.locator('[data-action="zoom"]').click();
+    const zoom = page.locator(".pz-zoom-scroll");
+    await page.locator(".pz-zoom-help").getByText(/Swipe or scroll/).waitFor();
+    await page.waitForFunction(() => document.querySelector(".pz-zoom-scroll").scrollLeft > 0);
+    const saved = await zoom.evaluate(el => {
+        el.scrollLeft = (el.scrollWidth - el.clientWidth) / 4;
+        return el.scrollLeft;
+    });
+    assert(saved > 0);
+    await page.locator('[data-action="zoom"]').click();
+    await page.locator('[data-action="zoom"]').click();
+    await page.waitForFunction(saved =>
+        Math.abs(document.querySelector(".pz-zoom-scroll.is-zoomed")?.scrollLeft - saved) < 1, saved);
     for (const prompt of ["Need a hint?", "Another hint", "Show me where"]) await click(page, prompt);
     await page.locator(".pz-glow").waitFor();
     // Pressing a revealed target used to create duplicate render keys.

@@ -160,9 +160,11 @@
             if (_restored)
             {
                 await RaiseReadyAsync(OnReadyToContinue, immediately: true);
-                return;
             }
-            StartTicker(seconds => _phase == Phase.Searching && _hints.Advance(seconds));
+            else
+            {
+                StartTicker(seconds => _phase == Phase.Searching && _hints.Advance(seconds));
+            }
         }
 
         if (_revealPrompt)

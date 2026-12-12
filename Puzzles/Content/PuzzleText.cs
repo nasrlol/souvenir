@@ -36,6 +36,8 @@ public static class PuzzleText
 
         // Optional enlarged view of a photograph
         public static string ZoomIn => T("Look closer", "Agrandir");
+        public static string ZoomHelp => T("Swipe or scroll sideways to explore the postcard.",
+            "Faites défiler la carte postale vers la gauche ou la droite pour l’explorer.");
         public static string ZoomOut => T("Whole postcard", "Carte entière");
 
         // Fragment collection: the torn-postcard mystery

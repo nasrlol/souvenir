@@ -9,13 +9,18 @@
 @if (Zoomable)
 {
     <div class="pz-photo-frame @CssClass" style="@Style">
-        <div class="pz-zoom-scroll @(_zoomed ? "is-zoomed" : null)" @ref="_scroller">
+        <div class="pz-zoom-scroll @(_zoomed ? "is-zoomed" : null)" @ref="_scroller"
+             tabindex="@(_zoomed ? "0" : null)" aria-describedby="@(_zoomed ? _helpId : null)">
             @RenderSurface(_zoomed ? $"width:{ZoomPercent}%;" : null, null)
         </div>
         <button type="button" class="pz-zoom-toggle" data-action="zoom" aria-pressed="@(_zoomed ? "true" : "false")"
                 @onclick="ToggleZoomAsync">
             <span aria-hidden="true">@(_zoomed ? "⤡" : "🔍")</span> @(_zoomed ? PuzzleText.Common.ZoomOut : PuzzleText.Common.ZoomIn)
         </button>
+        @if (_zoomed)
+        {
+            <small class="pz-zoom-help" id="@_helpId" role="status">@PuzzleText.Common.ZoomHelp</small>
+        }
     </div>
 }
 else
@@ -75,8 +80,9 @@ else
 
     private ElementReference _surface;
     private ElementReference _scroller;
+    private readonly string _helpId = $"zoom-help-{Guid.NewGuid():N}";
     private bool _zoomed;
-    private bool _centreAfterZoom;
+    private bool _restoreZoom;
     private DotNetObjectReference<PhotoSurface>? _self;
     private Microsoft.JSInterop.IJSObjectReference? _binding;
     private bool _failed;
@@ -110,18 +116,19 @@ else
         StateHasChanged();
     }
 
-    private void ToggleZoomAsync()
+    private async Task ToggleZoomAsync()
     {
+        if (_zoomed) await Js.InvokeVoidAsync("rememberZoom", _scroller);
         _zoomed = !_zoomed;
-        _centreAfterZoom = _zoomed;
+        _restoreZoom = _zoomed;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_centreAfterZoom)
+        if (_restoreZoom)
         {
-            _centreAfterZoom = false;
-            await Js.InvokeVoidAsync("centreScroll", _scroller);
+            _restoreZoom = false;
+            await Js.InvokeVoidAsync("restoreZoom", _scroller);
         }
         if (Interactive && !_bindRequested && !_failed)
         {

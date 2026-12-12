@@ -444,7 +444,7 @@
         if (_phase != Phase.Assembly || _assembly.SelectedPiece is not int piece) return;
         await Js.InvokeVoidAsync("rememberRect", _looseRefs[piece]);
         var outcome = _assembly.PlaceSelected(slot);
-        _moveFocus = e.Detail == 0 && outcome == PlaceOutcome.Snapped;
+        _moveFocus = e.Detail == 0 && outcome == PlaceOutcome.Snapped && !_assembly.IsComplete;
         await HandlePlacementAsync(piece, outcome);
     }
 

@@ -242,6 +242,8 @@ function topObstruction(el, bounds) {
             for (let a = hit; a && a !== document.body; a = a.parentElement) {
                 if (a.contains(el)) break;
                 const pos = getComputedStyle(a).position;
+                // The lens returns below its own header when we reveal that header.
+                if (a.matches(".pz-clue") && el.matches(".pz-header") && el.parentElement.contains(a)) break;
                 if (pos === "fixed" || pos === "sticky") {
                     const r = a.getBoundingClientRect();
                     if (r.top <= bounds.top + 4 && r.bottom > bottom) bottom = r.bottom;
@@ -258,7 +260,9 @@ function visibleBounds(el) {
     let b = { top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth };
     for (const p of scrollParents(el)) {
         const r = p.getBoundingClientRect();
-        b = { top: Math.max(b.top, r.top), left: Math.max(b.left, r.left), bottom: Math.min(b.bottom, r.bottom), right: Math.min(b.right, r.right) };
+        // Sticky children can pin just inside the scroll container's padding.
+        const contentTop = r.top + p.clientTop + parseFloat(getComputedStyle(p).paddingTop);
+        b = { top: Math.max(b.top, contentTop), left: Math.max(b.left, r.left), bottom: Math.min(b.bottom, r.bottom), right: Math.min(b.right, r.right) };
     }
     b.top = topObstruction(el, b);
     return b;
@@ -340,15 +344,18 @@ export async function revealTargets(targets) {
  * comfortable position, bring it to the top of the visible area; then move
  * keyboard focus to it without any further scrolling.
  */
-export async function revealStage(anchor, focusEl) {
+export async function revealStage(anchor, focusEl, entering = false) {
+    // Let the host swap its content and apply scoped layout before measuring.
+    if (entering) await new Promise(requestAnimationFrame);
     if (!anchor || !anchor.isConnected) return false;
     const b = visibleBounds(anchor);
     const r = anchor.getBoundingClientRect();
     const comfortable = r.top >= b.top + 4 && r.top <= b.top + (b.bottom - b.top) * 0.35;
     let scrolled = false;
     if (!comfortable) {
-        anchor.style.scrollMarginTop = `${Math.max(0, b.top) + 12}px`;
-        anchor.scrollIntoView({ block: "start", inline: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+        const containerTop = scrollParents(anchor)[0]?.getBoundingClientRect().top ?? 0;
+        anchor.style.scrollMarginTop = `${Math.max(0, b.top - Math.max(0, containerTop)) + 12}px`;
+        anchor.scrollIntoView({ block: "start", inline: "nearest", behavior: entering || reduceMotion() ? "instant" : "smooth" });
         await waitForScrollToSettle(anchor);
         anchor.style.scrollMarginTop = "";
         scrolled = true;
@@ -359,9 +366,18 @@ export async function revealStage(anchor, focusEl) {
     return scrolled;
 }
 
-/** Centres a scroll box on its content (used by the "Look closer" view). */
-export function centreScroll(el) {
-    if (!el) return;
-    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
+// Keep the viewed point local to this photograph, even across viewport changes.
+const zoomCentres = new WeakMap();
+
+export function rememberZoom(el) {
+    zoomCentres.set(el, {
+        x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth,
+        y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight,
+    });
+}
+
+export function restoreZoom(el) {
+    const { x, y } = zoomCentres.get(el) ?? { x: 0.5, y: 0.5 };
+    el.scrollLeft = x * el.scrollWidth - el.clientWidth / 2;
+    el.scrollTop = y * el.scrollHeight - el.clientHeight / 2;
 }

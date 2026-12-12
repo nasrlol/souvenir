@@ -52,7 +52,8 @@ export function moveFocus(target) {
         }
         case "puzzle":
             window.scrollTo(0, 0);
-            focus(document.querySelector(".pz-title, .archive-game h1"));
+            // Station puzzles handle their own entry focus after laying out the objective.
+            focus(document.querySelector(".archive-game h1"));
             break;
         case "reward": {
             const reward = document.querySelector(".journey > .reward");
