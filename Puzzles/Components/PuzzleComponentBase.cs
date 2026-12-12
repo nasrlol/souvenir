@@ -75,10 +75,10 @@ public abstract class PuzzleComponentBase : ComponentBase, IAsyncDisposable
     /// </summary>
     protected async Task FlashAsync(IEnumerable<object?>? revealTargets = null, int milliseconds = 2700)
     {
+        var key = ++FlashKey;
         var targets = revealTargets?.Where(t => t is not null).ToArray();
         if (targets is { Length: > 0 }) await Js.InvokeAsync<bool>("revealTargets", (object)targets);
-        if (IsDisposed) return;
-        var key = ++FlashKey;
+        if (IsDisposed || key != FlashKey) return;
         IsFlashing = true;
         await RefreshAsync();
         if (!await PauseAsync(milliseconds)) return;
@@ -94,6 +94,8 @@ public abstract class PuzzleComponentBase : ComponentBase, IAsyncDisposable
 
     // ---------- Stage transitions ----------
 
+    // Each mounted puzzle has one initial objective, including restored progress.
+    private bool _entryPending = true;
     private bool _stageRevealPending;
     private bool _stageRevealFocus;
 
@@ -111,9 +113,11 @@ public abstract class PuzzleComponentBase : ComponentBase, IAsyncDisposable
     /// <summary>Runs a queued stage reveal; returns true if the view had to scroll.</summary>
     protected async Task<bool> FlushStageRevealAsync(ElementReference anchor, ElementReference? focus = null)
     {
-        if (!_stageRevealPending) return false;
+        var entering = _entryPending;
+        if (!entering && !_stageRevealPending) return false;
+        _entryPending = false;
         _stageRevealPending = false;
-        return await Js.InvokeAsync<bool>("revealStage", anchor, _stageRevealFocus ? focus : null);
+        return await Js.InvokeAsync<bool>("revealStage", anchor, entering || _stageRevealFocus ? focus : null, entering);
     }
 
     /// <summary>
@@ -122,7 +126,7 @@ public abstract class PuzzleComponentBase : ComponentBase, IAsyncDisposable
     /// </summary>
     protected void CancelFlash()
     {
-        if (!IsFlashing) return;
+        // Also invalidate a hint still awaiting its scroll.
         FlashKey++;
         IsFlashing = false;
     }

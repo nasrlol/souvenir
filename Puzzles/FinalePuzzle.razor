@@ -96,7 +96,7 @@
                                     style="@SlotCss(geo)"
                                     aria-label="@string.Format(PuzzleText.Finale.SlotLabel, PuzzleText.Finale.SlotNames[slot])"
                                     disabled="@(_phase != Phase.Assembly)"
-                                    @onclick="() => PlaceSelectedAsync(slot)"></button>
+                                    @onclick="e => PlaceSelectedAsync(slot, e.Detail == 0)"></button>
                         }
                     }
                     @for (var p = 0; p < PuzzleAssets.PieceCount; p++)
@@ -200,6 +200,7 @@
     private bool _revealRestored;
     private readonly ElementReference[] _slotRefs = new ElementReference[PuzzleAssets.PieceCount];
     private bool _restored;
+    private int? _focusPiece;
 
     /// <summary>The fragments the host has recorded; the finale opens only with all three.</summary>
     [Parameter] public IReadOnlySet<string>? CollectedFragmentIds { get; set; }
@@ -313,6 +314,13 @@
             await FlushStageRevealAsync(_frame.HeaderElement, _frame.TitleElement);
         }
 
+        if (_focusPiece is int next)
+        {
+            _focusPiece = null;
+            if (_phase == Phase.Assembly && !_assembly.IsPlaced(next))
+                await _looseRefs[next].FocusAsync();
+        }
+
         if (_animatePiece is int placed)
         {
             _animatePiece = null;
@@ -415,11 +423,14 @@
         if (e.Key is "Enter" or " ") await OnPieceTap(piece);
     }
 
-    private async Task PlaceSelectedAsync(int slot)
+    private async Task PlaceSelectedAsync(int slot, bool keyboard)
     {
         if (_phase != Phase.Assembly || _assembly.SelectedPiece is not int piece) return;
         await Js.InvokeVoidAsync("rememberRect", _looseRefs[piece]);
         var outcome = _assembly.PlaceSelected(slot);
+        // Native button activation via keyboard or assistive technology has zero click count.
+        if (keyboard && outcome == PlaceOutcome.Snapped && !_assembly.IsComplete)
+            _focusPiece = Enumerable.Range(0, _assembly.PieceCount).First(p => !_assembly.IsPlaced(p));
         await HandlePlacementAsync(piece, outcome);
     }
 

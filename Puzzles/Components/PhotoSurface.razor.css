@@ -209,3 +209,10 @@
 }
 
 .pz-zoom-toggle:focus-visible { outline: 3px solid var(--pz-accent, #c68a22); outline-offset: 2px; }
+
+.pz-zoom-help {
+    display: block;
+    margin-top: 6px;
+    color: var(--pz-ink-soft, #5d5144);
+    text-align: center;
+}

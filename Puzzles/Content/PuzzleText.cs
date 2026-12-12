@@ -31,6 +31,7 @@ public static class PuzzleText
 
         // Optional enlarged view of a photograph
         public const string ZoomIn = "Look closer";
+        public const string ZoomHelp = "Swipe or scroll sideways to explore the postcard.";
         public const string ZoomOut = "Whole postcard";
 
         // Fragment collection: the torn-postcard mystery

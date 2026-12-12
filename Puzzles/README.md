@@ -89,14 +89,26 @@ again, the **host** must make sure the cinematic and rewards happen only once:
 bool finaleDone;             // persisted with the journey
 bool cinematicPlayed;        // persisted with the journey
 
-void HandleFinale(FinaleCompletedArgs args) => finaleDone = true;   // record once
+bool completedThisVisit;     // reset on each entry to the finale
+void HandleFinale(FinaleCompletedArgs args)
+{
+    completedThisVisit = !finaleDone;
+    finaleDone = true;
+}
 
 void HandOver()              // FinalePuzzle.OnReadyToContinue
 {
-    if (finaleDone && !cinematicPlayed)
+    // Keep the postcard mounted while the player reads the closing text.
+    if (completedThisVisit && !cinematicPlayed) OfferCinematic(PlayOnce);
+    else ShowJourneyNavigation();
+}
+
+void PlayOnce()              // host rechecks at playback time
+{
+    if (completedThisVisit && finaleDone && !cinematicPlayed)
     {
         cinematicPlayed = true;
-        StartOgyCinematic();             // video teammate → then Lessines teaser
+        StartOgyCinematic();             // after the recognition moment, then Lessines teaser
     }
     else ShowJourneyNavigation();        // reopened / restored: no second cinematic or reward
 }
@@ -107,7 +119,14 @@ void HandOver()              // FinalePuzzle.OnReadyToContinue
 ```
 
 ### Scrolling and focus (works inside your own scroll containers)
-The puzzles only move the view in two situations, never on inactivity or wrong answers:
+Mount the active component in a visible, laid-out container. On entry (including restored
+progress) the puzzle checks its header once after rendering and focuses the title.
+Keep the host from restoring the previous stop’s offset or taking focus afterwards.
+If the host caches hidden panels, mount the puzzle when its panel becomes visible, e.g.
+`@if (activeStop == "ogy") { <OgyPuzzle ... /> }` with the parameters above.
+The host owns scrolling during any later panel animation.
+
+During play only two events reposition the view. Inactivity and wrong answers never do.
 1. **A requested visual hint** ("Show me where"): if the highlighted area isn't comfortably
    visible — including under sticky/fixed bars such as your app header — it is scrolled into view
    first (nearest scrollable ancestor or the page), then the highlight starts.
@@ -116,7 +135,17 @@ The puzzles only move the view in two situations, never on inactivity or wrong a
    area, and keyboard focus moves to it (`preventScroll`, so no extra jump).
 Both respect `prefers-reduced-motion` (instant instead of smooth).
 
+Zoom uses native scrolling. Reopening the same enlarged photograph resumes its last
+view. After a keyboard placement, focus moves to a remaining fragment.
+
 ### Note for the video teammate (Ogy video)
+`OnReadyToContinue` means the host may offer the next action. Keep the restored
+postcard, earlier photograph and recognition text visible long enough to read before
+switching to video. The example above uses a host-controlled continuation. Restored
+readiness can fire immediately on every reopening. Only a fresh completion should
+offer playback, and the host must persist the once-per-journey guard before starting it.
+Align the station and horizon with the opening shot where possible.
+
 The finale ends on `ogy-1-vue-du-chemin-de-fer.jpg`, which is the same viewpoint as the opening
 of `resources/ai-renders/ogy-720p.mov` (station, telegraph pole, grazing sheep). Verified frame
 by frame: the video **fades in from black over ~1 s**, is **black-and-white and 16:9**; the

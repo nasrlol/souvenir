@@ -160,10 +160,12 @@
             if (_restored)
             {
                 await RaiseReadyAsync(OnReadyToContinue, immediately: true);
-                return;
             }
-            StartTicker(seconds => _phase == Phase.Searching && _hints.Advance(seconds));
-            _ = Js.InvokeVoidAsync("preload", PuzzleAssets.FlobecqCards.Values.Select(i => i.Src).ToArray());
+            else
+            {
+                StartTicker(seconds => _phase == Phase.Searching && _hints.Advance(seconds));
+                _ = Js.InvokeVoidAsync("preload", PuzzleAssets.FlobecqCards.Values.Select(i => i.Src).ToArray());
+            }
         }
 
         if (_revealPrompt)
