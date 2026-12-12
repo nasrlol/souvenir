@@ -92,6 +92,27 @@
     animation: pz-collection-fade 450ms 1050ms ease-out both;
 }
 
+.pz-collection-question {
+    margin: 12px 0 0;
+    font-family: var(--pz-caption-font, Georgia, serif);
+    font-style: italic;
+    font-size: 1.05rem;
+    color: var(--pz-ink, #2a2119);
+    animation: pz-collection-fade 450ms 1250ms ease-out both;
+}
+
+.pz-collection-talk {
+    margin: 14px 0 0;
+    max-width: 44ch;
+    padding: 8px 12px;
+    border-radius: var(--pz-radius-sm, 8px);
+    background: rgba(255, 255, 255, 0.5);
+    font-size: 0.92rem;
+    line-height: 1.4;
+    color: var(--pz-ink-soft, #5d5144);
+    animation: pz-collection-fade 450ms 1450ms ease-out both;
+}
+
 @keyframes pz-collection-fade {
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: none; }
@@ -99,5 +120,5 @@
 
 @media (prefers-reduced-motion: reduce) {
     .pz-collected.is-new, .pz-collected.is-new ::deep .pz-piece-shadow, .pz-collected-badge,
-    .pz-collection-count, .pz-collection-message { animation-duration: 1ms; animation-delay: 0ms; }
+    .pz-collection-count, .pz-collection-message, .pz-collection-question, .pz-collection-talk { animation-duration: 1ms; animation-delay: 0ms; }
 }

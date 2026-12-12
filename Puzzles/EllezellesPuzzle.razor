@@ -1,50 +1,65 @@
+@using System.Globalization
 @inherits PuzzleComponentBase
 @*
     Stop 1 — Ellezelles: Discover.
     Clues are given one at a time (someone with a bicycle, then the station's
-    name) on the original 1906 postcard; the postmark is an optional bonus.
-    Hints are only given when the player asks for them.
+    name) on the original 1906 postcard; the postmark is an optional bonus that
+    stays reachable after completion ("Look again"). Hints only when asked for.
 *@
-<PuzzleFrame Title="@PuzzleText.Ellezelles.Title" Eyebrow="@Eyebrow"
-             Instruction="@(_phase == Phase.Reward ? PuzzleText.Ellezelles.Completed : PuzzleText.Ellezelles.Instruction)"
-             CssClass="pz-ellezelles">
+<PuzzleFrame @ref="_frame" Title="@PuzzleText.Ellezelles.Title" Eyebrow="@Eyebrow"
+             Instruction="@Instruction" CssClass="pz-ellezelles">
     @if (_phase == Phase.Reward)
     {
         <FragmentCollection Position="1" CollectedFragmentIds="CollectedFragmentIds"
-                            AnimateNew="@(!_restored)" Message="@PuzzleText.Ellezelles.FragmentMessage" />
+                            AnimateNew="@(!_restored && !_rewardSeen)" Conversation="@PuzzleText.Ellezelles.Conversation">
+            @if (!_restored && !_state.Found.Contains(PuzzleAssets.TargetPostmark) && !_imageFailed)
+            {
+                <p class="pz-invite">
+                    <span>@PuzzleText.Ellezelles.PostmarkInvite</span>
+                    <button type="button" class="pz-link-button" data-action="look-again" @onclick="LookAgain">@PuzzleText.Ellezelles.LookAgain</button>
+                </p>
+            }
+        </FragmentCollection>
     }
     else
     {
-        <div class="pz-prompt-row">
-            <ol class="pz-steps" aria-label="@T("Clues", "Indices")">
-                @foreach (var target in _state.Targets.Where(t => t.Required))
+        @if (_phase != Phase.LookAgain)
+        {
+            <div class="pz-prompt-row" @ref="_promptRow">
+                <ol class="pz-steps" aria-label="@PuzzleText.Ellezelles.CluesLabel">
+                    @foreach (var target in _state.Targets.Where(t => t.Required))
+                    {
+                        var found = _state.Found.Contains(target.Id);
+                        var current = !found && _state.NextRequired?.Id == target.Id;
+                        <li class="@(found ? "is-found" : null) @(current ? "is-current" : null)">
+                            <span class="pz-visually-hidden">@PuzzleText.Ellezelles.TargetLabel(target.Id): @(found ? PuzzleText.Ellezelles.StepFound : current ? PuzzleText.Ellezelles.StepCurrent : PuzzleText.Ellezelles.StepLater)</span>
+                        </li>
+                    }
+                </ol>
+                <div class="pz-prompt-live" aria-live="polite">
+                    @if (_state.NextRequired is { } goal && _phase == Phase.Searching)
+                    {
+                        <p class="pz-prompt" @key="goal.Id" data-prompt="@goal.Id">@PuzzleText.Ellezelles.Prompt(goal.Id)</p>
+                    }
+                </div>
+                @if (_state.Found.Contains(PuzzleAssets.TargetPostmark))
                 {
-                    var found = _state.Found.Contains(target.Id);
-                    var current = !found && _state.NextRequired?.Id == target.Id;
-                    <li class="@(found ? "is-found" : null) @(current ? "is-current" : null)">
-                        <span class="pz-visually-hidden">@PuzzleText.Ellezelles.TargetLabel(target.Id): @(found ? T("found", "trouvé") : current ? T("current clue", "indice actuel") : T("later", "à venir"))</span>
-                    </li>
+                    <span class="pz-bonus-chip">✓ @PuzzleText.Ellezelles.TargetLabel(PuzzleAssets.TargetPostmark)</span>
                 }
-            </ol>
-            @if (_state.NextRequired is { } goal && _phase == Phase.Searching)
-            {
-                <p class="pz-prompt" @key="goal.Id" data-prompt="@goal.Id">@PuzzleText.Ellezelles.Prompt(goal.Id)</p>
-            }
-            @if (_state.Found.Contains(PuzzleAssets.TargetPostmark))
-            {
-                <span class="pz-bonus-chip">✓ @PuzzleText.Ellezelles.TargetLabel(PuzzleAssets.TargetPostmark)</span>
-            }
-        </div>
+            </div>
+        }
 
         <PhotoSurface @ref="_photo"
                       Image="PuzzleAssets.Ellezelles1906"
                       Alt="@PuzzleText.Ellezelles.Alt"
-                      Interactive="@(_phase == Phase.Searching)"
+                      Interactive="@(_phase is Phase.Searching or Phase.LookAgain)"
                       OnTap="HandleTapAsync"
                       OnImageError="HandleImageError"
                       Highlight="@(IsFlashing ? _state.NextRequired?.Region : null)"
                       HighlightKey="FlashKey"
-                      KeyboardTargets="_keyboardTargets" />
+                      KeyboardTargets="_keyboardTargets"
+                      Zoomable="true"
+                      Style="@PhotoStyle" />
 
         <p class="pz-caption">@PuzzleText.Ellezelles.Caption</p>
 
@@ -66,21 +81,30 @@
                 <HintBar Ladder="_hints" HintText="@HintText" OnRequest="RequestHintAsync" OnShowMe="ShowMeAsync" />
             }
         }
+        else if (_phase == Phase.LookAgain)
+        {
+            <button type="button" class="pz-button" data-action="back-to-piece" @onclick="BackToReward">@PuzzleText.Ellezelles.BackToPiece</button>
+        }
     }
 </PuzzleFrame>
 
 @code {
-    private enum Phase { Searching, Solved, Reward }
+    private enum Phase { Searching, Solved, Reward, LookAgain }
 
     private readonly DiscoveryState _state = new(PuzzleAssets.EllezellesTargets);
     private readonly HintLadder _hints = new();
     private readonly CompletionGuard _guard = new();
+    private PuzzleFrame? _frame;
     private PhotoSurface? _photo;
+    private ElementReference _promptRow;
     private Phase _phase = Phase.Searching;
     private string? _observation;
     private int _observationKey;
     private bool _imageFailed;
     private bool _restored;
+    private bool _revealPrompt;
+    private bool _rewardSeen;
+    private string? _currentGoalId;
     private IReadOnlyList<AccessibleTarget> _keyboardTargets = [];
 
     /// <summary>Set by the host when this stop was already completed earlier.</summary>
@@ -93,12 +117,24 @@
     [Parameter] public EventCallback OnReadyToContinue { get; set; }
     [Parameter] public string? Eyebrow { get; set; } = T("Stop 1 · Discover", "Arrêt 1 · Découvrir");
 
+    private string Instruction => _phase switch
+    {
+        Phase.Reward => PuzzleText.Ellezelles.Completed,
+        Phase.LookAgain => PuzzleText.Ellezelles.PostmarkInvite,
+        _ => PuzzleText.Ellezelles.Instruction,
+    };
+
+    // Keep the clue and the photograph on screen together on laptops; full width on phones.
+    private static string PhotoStyle => string.Create(CultureInfo.InvariantCulture,
+        $"max-width:min(100%, calc(max(180px, 100svh - 250px) * {PuzzleAssets.Ellezelles1906.Aspect:0.###}));margin:0 auto;");
+
     private string? HintText => _state.NextRequired is { } goal && _hints.Level > 0
         ? PuzzleText.Ellezelles.Hint(goal.Id, Math.Min(_hints.Level, 2))
         : null;
 
     protected override void OnInitialized()
     {
+        _currentGoalId = _state.NextRequired?.Id;
         _keyboardTargets = _state.Targets
             .Select(t => new AccessibleTarget(PuzzleText.Ellezelles.TargetLabel(t.Id), t.Region,
                 () => ApplyAsync(_state.Select(t.Id))))
@@ -119,23 +155,37 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        if (_restored)
+        if (firstRender)
         {
-            await RaiseReadyAsync(OnReadyToContinue, immediately: true);
-            return;
+            if (_restored)
+            {
+                await RaiseReadyAsync(OnReadyToContinue, immediately: true);
+                return;
+            }
+            StartTicker(seconds => _phase == Phase.Searching && _hints.Advance(seconds));
         }
-        StartTicker(seconds => _phase == Phase.Searching && _hints.Advance(seconds));
+
+        if (_revealPrompt)
+        {
+            // New clue: make sure it's on screen (no focus move — the player is mid-search).
+            _revealPrompt = false;
+            QueueStageReveal(moveFocus: false);
+            await FlushStageRevealAsync(_promptRow);
+        }
+        else if (_frame is not null)
+        {
+            await FlushStageRevealAsync(_frame.HeaderElement, _frame.TitleElement);
+        }
     }
 
     private Task HandleTapAsync(SurfaceTap tap)
     {
-        if (_phase != Phase.Searching) return Task.CompletedTask;
+        if (_phase is not (Phase.Searching or Phase.LookAgain)) return Task.CompletedTask;
         var result = _state.Tap(tap.X, tap.Y, tap.MinWidth, tap.MinHeight);
         if (result.Outcome == DiscoveryOutcome.Miss)
         {
             _photo?.ShowMarker(MarkerSet.PointArea(tap.X, tap.Y), MarkerKind.Miss);
-            _hints.RegisterMiss();
+            if (_phase == Phase.Searching) _hints.RegisterMiss();
             return Task.CompletedTask;
         }
         return ApplyAsync(result);
@@ -143,12 +193,13 @@
 
     private async Task ApplyAsync(DiscoveryResult result)
     {
-        if (_phase != Phase.Searching || result.Target is null) return;
+        if (_phase is not (Phase.Searching or Phase.LookAgain) || result.Target is null) return;
         _hints.NoteActivity();
 
         // A marker even for an already-found object: harmless, satisfying feedback.
         _photo?.ShowMarker(result.Target.Region, MarkerKind.Found);
         if (result.Outcome != DiscoveryOutcome.Found) return;
+        CancelFlash();
 
         var wasCurrentGoal = _currentGoalId == result.Target.Id;
         _observation = result.Target.Required && !wasCurrentGoal
@@ -156,10 +207,17 @@
             : PuzzleText.Ellezelles.Observation(result.Target.Id);
         _observationKey++;
 
+        if (_phase == Phase.LookAgain)
+        {
+            // Keyboard targets fire within PhotoSurface. Announce the bonus here as well.
+            StateHasChanged();
+            return;
+        }
+
         if (result.Target.Required && wasCurrentGoal)
         {
-            EndFlash();
             _hints.Reset();
+            if (!_state.IsComplete) _revealPrompt = true;
         }
         _currentGoalId = _state.NextRequired?.Id;
 
@@ -167,12 +225,11 @@
         else StateHasChanged();
     }
 
-    private string? _currentGoalId = PuzzleAssets.TargetCyclist;
-
     private async Task RequestHintAsync()
     {
-        if (_phase != Phase.Searching || _state.NextRequired is null) return;
-        if (_hints.Request() >= HintLadder.MaxLevel) await FlashAsync();
+        if (_phase != Phase.Searching || _state.NextRequired is not { } goal || IsFlashing) return;
+        if (_hints.Request() >= HintLadder.MaxLevel && _photo is not null)
+            await FlashAsync([HintTarget(_photo.Element, goal.Region)]);
     }
 
     private async Task ShowMeAsync()
@@ -197,10 +254,28 @@
         }
 
         // Let the last discovery land before the reward.
-        if (!await PauseAsync(1800)) return;
+        if (!await PauseAsync(2200)) return;
         _phase = Phase.Reward;
+        QueueStageReveal();
         await RefreshAsync();
         await RaiseReadyAsync(OnReadyToContinue);
+    }
+
+    /// <summary>Optional: look at the postcard again for the hidden postmark (no effect on progress).</summary>
+    private void LookAgain()
+    {
+        if (_phase != Phase.Reward) return;
+        _phase = Phase.LookAgain;
+        _rewardSeen = true;
+        _observation = null;
+        QueueStageReveal();
+    }
+
+    private void BackToReward()
+    {
+        if (_phase != Phase.LookAgain) return;
+        _phase = Phase.Reward;
+        QueueStageReveal();
     }
 
     private void HandleImageError() => _imageFailed = true;

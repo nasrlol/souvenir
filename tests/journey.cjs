@@ -154,9 +154,18 @@ async function journey(page) {
     await click(page.getByRole("navigation", { name: "Stations" }), "Ellezelles");
 
     await click(page, "Play puzzle →");
+    await page.locator('[data-action="zoom"]').click();
+    for (const prompt of ["Need a hint?", "Another hint", "Show me where"]) await click(page, prompt);
+    await page.locator(".pz-glow").waitFor();
+    // Pressing a revealed target used to create duplicate render keys.
     await button(page, "Someone with a bicycle").press("Enter");
+    await page.locator(".pz-glow").waitFor({state:"detached"});
+    await page.locator('[data-action="zoom"]').click();
     await button(page, "The station's name").press("Enter");
     await page.locator(".mast").getByText("1 / 3 fragments").waitFor();
+    await click(page,"Look again");
+    await click(page,"Back to your piece");
+    await page.locator(".pz-collection-talk").waitFor();
     await back(page);
     await family(page);
 
@@ -171,7 +180,12 @@ async function journey(page) {
 
     await station(page, "Flobecq");
     await click(page, "Play puzzle →");
-    for (const caption of [/^Flobecq — Rue de la gare/, /^Flobecq — La Station/, /^Flobecq — La gare/]) {
+    await page.locator('[data-inspect="train"]').click();
+    await click(page, "Back to all postcards");
+    await page.locator('[data-inspect="train"]').click();
+    await click(page, "This is the one");
+    await click(page, "Continue");
+    for (const caption of [/^Flobecq — Rue de la gare/, /^Flobecq — La Station/]) {
         await click(page, caption);
         await click(page, "Continue");
     }
@@ -197,6 +211,10 @@ async function journey(page) {
     await station(page, "Ogy");
     await finale(page);
     await album(page, 8);
+    await click(page, "View postcard →");
+    await button(page, "Watch the Ogy film").waitFor();
+    assert.equal(await page.locator(".reward video").count(), 0);
+    await back(page);
 
     // Simulate an upgrade from the original single-player save format.
     await page.evaluate(() => {

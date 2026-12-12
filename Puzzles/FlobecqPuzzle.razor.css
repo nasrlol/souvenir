@@ -38,7 +38,7 @@
     pointer-events: none;
 }
 
-.pz-lens-handle { display: none; }
+.pz-clue-text { flex: 1 1 auto; min-width: 0; }
 
 .pz-clue-count {
     margin: 0 0 4px;
@@ -74,27 +74,67 @@
     .pz-table { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* Small phones: bigger postcards to inspect, with the magnifier kept in view. */
-@container (max-width: 560px) {
-    .pz-clue-panel {
-        z-index: 5;
-        margin: 0 -6px 12px;
-        padding: 10px 6px 8px;
-        background: var(--pz-paper);
-        box-shadow: 0 8px 10px -8px rgba(42, 33, 25, 0.25);
-    }
-    .pz-clue-panel ::deep .pz-hint-button { padding: .5em .8em; }
-    .pz-clue-panel ::deep .pz-hint-actions { gap: 4px; }
-    .pz-clue-panel ::deep .pz-hintbar { gap: 4px; font-size: .92rem; }
-    .pz-lens { width: 84px; }
-    .pz-table { grid-template-columns: 1fr; gap: 18px; padding: 4px 14px; }
+/* ---- Postcards: compare at a glance, inspect closely on demand ---- */
+.pz-card-wrap { position: relative; }
+.pz-table.is-hidden { display: none; }
+
+.pz-inspect-button {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    touch-action: manipulation;
+    background: transparent;
+    cursor: pointer;
+    z-index: 2;
 }
 
-@media (min-height: 500px) {
-    @container (max-width: 560px) {
-        .pz-clue-panel { position: sticky; top: 0; }
-        .pz-card { scroll-margin-block-start: 14rem; }
-    }
+.pz-inspect-button svg {
+    box-sizing: border-box;
+    padding: 5px;
+    color: var(--pz-ink);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(251, 247, 238, 0.94);
+    box-shadow: 0 2px 6px rgba(42, 33, 25, 0.3);
+}
+
+.pz-inspect-button:focus-visible { outline: 3px solid var(--pz-accent); outline-offset: -3px; }
+
+.pz-inspect {
+    outline: none;
+    animation: pz-lens-in 300ms var(--pz-ease-out) both;
+}
+
+.pz-inspect-photo {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--pz-radius-sm);
+    background: var(--pz-paper-deep);
+    box-shadow: var(--pz-shadow-soft);
+}
+
+.pz-inspect-photo img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.pz-inspect-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
 }
 
 .pz-card {
@@ -215,13 +255,40 @@
     to { opacity: 1; transform: translate(-50%, -50%) rotate(-12deg) scale(1); }
 }
 
-/* ---- Expanded postcard ---- */
-.pz-expanded {
+.pz-expanded, .pz-inspect {
     max-width: 760px;
     margin: 0 auto;
 }
 
+/* The magnifier and hints share a single panel above the two-column table. */
+@container (max-width: 560px) {
+    .pz-clue-panel {
+        z-index: 5;
+        margin: 0 -6px 12px;
+        padding: 10px 6px 8px;
+        background: var(--pz-paper);
+        box-shadow: 0 8px 10px -8px rgba(42, 33, 25, 0.25);
+    }
+    .pz-clue-panel ::deep .pz-hint-button { padding: .5em .8em; }
+    .pz-clue-panel ::deep .pz-hint-actions { gap: 4px; }
+    .pz-clue-panel ::deep .pz-hintbar { gap: 4px; font-size: .92rem; }
+    .pz-lens { width: 84px; }
+    .pz-clue-count { margin-bottom: 2px; font-size: .75rem; }
+    .pz-clue-line { font-size: 1rem; }
+    .pz-table { gap: 12px; padding: 4px 2px; }
+    .pz-card { padding: 4px 4px 3px; }
+    .pz-card-caption { font-size: .76rem; }
+    .pz-inspect-actions .pz-button { flex: 1 0 auto; max-width: 100%; }
+}
+
+@media (min-height: 500px) {
+    @container (max-width: 560px) {
+        .pz-clue-panel { position: sticky; top: 0; }
+        .pz-card, .pz-inspect-button, .pz-inspect { scroll-margin-block-start: 14rem; }
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .pz-card, .pz-card.is-wrong, .pz-stamp, .pz-lens-img, .pz-clue-line { animation: none; transition: none; }
+    .pz-card, .pz-card.is-wrong, .pz-card.is-hinted, .pz-stamp, .pz-lens-img, .pz-clue-line, .pz-inspect { animation: none; transition: none; }
     .pz-card.is-hinted { box-shadow: 0 0 0 4px var(--pz-accent), var(--pz-shadow-soft); }
 }

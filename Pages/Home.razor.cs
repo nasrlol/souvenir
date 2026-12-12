@@ -36,7 +36,7 @@ public partial class Home : IAsyncDisposable
     private IJSObjectReference? map, speech, ui;
     private DotNetObjectReference<Home>? self;
     private TrailRoute? route;
-    private bool loaded, speaking, tracking, french = true, transcript, sound, ready;
+    private bool loaded, speaking, tracking, french = true, transcript, sound, ready, newFinale;
     private readonly HashSet<string> fragments = [];
     private HashSet<string> earned = [];
     private enum Panel { Ride, Lines, Shutter, History, Book, Notes, Films, Puzzle, Bonus, Finale }
@@ -302,6 +302,7 @@ public partial class Home : IAsyncDisposable
     private async Task Show(Panel next)
     {
         var pause = !hasSheet;
+        newFinale = next == Panel.Finale && !finished;
         ready = false;
         panel = next;
         focus = playing ? "puzzle" : "sheet";
@@ -331,7 +332,7 @@ public partial class Home : IAsyncDisposable
     {
         if (!playing || bonus) return;
         ready = true;
-        focus = "reward";
+        if (!finale || newFinale) focus = "reward";
     }
 
     private async Task Pass()

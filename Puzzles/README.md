@@ -12,12 +12,12 @@ log, "Give all fragments", "Host says already completed", reset).
 
 | Stop | Component | Mechanic | Reward |
 |---|---|---|---|
-| 1 · Ellezelles — *Discover* | `<EllezellesPuzzle>` | One clue at a time on the 1906 postcard: someone with a bicycle, then the station's name (an early find is accepted). Bonus: the postmark. | `ellezelles.fragment` (left piece) |
-| 2 · Flobecq — *Explore* | `<FlobecqPuzzle>` | A magnified detail with no written description: tap the postcard it comes from (3 rounds; matched card expands and the detail lights up). | `flobecq.fragment` (right piece) |
-| 3 · Ogy — *Remember* | `<OgyPuzzle>` | Follow the rails to the platform (dragging clears the mist; "Hold to arrive" alternative), then: "everyone gets off — but the station isn't empty": find someone on the platform (bonus: someone below the name sign). | `ogy.fragment` (centre piece) |
+| 1 · Ellezelles — *Discover* | `<EllezellesPuzzle>` | One clue at a time on the 1906 postcard: someone with a bicycle, then the station's name (an early find is accepted). Optional: the hidden postmark — still reachable from the reward ("Look again"). | `ellezelles.fragment` (left piece) |
+| 2 · Flobecq — *Explore* | `<FlobecqPuzzle>` | A magnified detail with no written description: tap the postcard it comes from. 3 rounds from easy to close comparison (locomotive → trees → the hotel's lace-curtained window). Any postcard can be opened full size ("Look closer"). | `flobecq.fragment` (right piece) |
+| 3 · Ogy — *Remember* | `<OgyPuzzle>` | Drag the light along the rails (visible through the mist) to bring the station into focus ("Hold to arrive" alternative), then: "everyone gets off — but the station isn't empty": spot someone who's still there (either person visible counts). | `ogy.fragment` (centre piece) |
 | Finale at Ogy | `<FinalePuzzle>` | Spot the detail the three stations share near their roofs (round gable window) → rebuild the torn postcard → it becomes *Ogy. — Vue du chemin de fer*. | completion event |
 
-## Integration contract (provisional — to confirm with the progression teammate)
+## Integration contract
 
 ```razor
 <EllezellesPuzzle AlreadyCompleted="@done1" CollectedFragmentIds="@fragments" OnCompleted="HandleStop" OnReadyToContinue="ShowNextStop" />
@@ -71,6 +71,51 @@ glows gently as a suggestion. Hints restart for each new goal.
 - After `FinaleCompletedArgs`, the main app owns what happens next: cinematic reward, reward
   presentation, Lessines teaser.
 
+### Replays and reopening — host responsibilities (important for the finale)
+`OnReadyToContinue` behaviour is **unchanged** from v1: it fires once per component instance —
+after the reward presentation for a fresh completion, or immediately when the host restores a
+completed puzzle (`AlreadyCompleted = true`). Because a reopened finale therefore signals "ready"
+again, the **host** must make sure the cinematic and rewards happen only once:
+
+1. Pass your **own** completion state back as `AlreadyCompleted` — for the finale too. A completed
+   puzzle then reopens in its restored state and never raises `OnCompleted` again. (Without it, a
+   reopened finale is a brand-new game and reports a new completion — the duplicate event seen in
+   the independent test came from the preview host not doing this; the preview is now fixed.)
+2. Start the cinematic (Ogy video → Lessines teaser) **once per journey**, e.g. only if the finale
+   was completed in this session and the cinematic hasn't played yet.
+3. Keep de-duplicating rewards by `FragmentId` as a second safeguard.
+
+```csharp
+bool finaleDone;             // persisted with the journey
+bool cinematicPlayed;        // persisted with the journey
+
+void HandleFinale(FinaleCompletedArgs args) => finaleDone = true;   // record once
+
+void HandOver()              // FinalePuzzle.OnReadyToContinue
+{
+    if (finaleDone && !cinematicPlayed)
+    {
+        cinematicPlayed = true;
+        StartOgyCinematic();             // video teammate → then Lessines teaser
+    }
+    else ShowJourneyNavigation();        // reopened / restored: no second cinematic or reward
+}
+```
+```razor
+<FinalePuzzle CollectedFragmentIds="@fragments" AlreadyCompleted="@finaleDone"
+              OnCompleted="HandleFinale" OnReadyToContinue="HandOver" />
+```
+
+### Scrolling and focus (works inside your own scroll containers)
+The puzzles only move the view in two situations, never on inactivity or wrong answers:
+1. **A requested visual hint** ("Show me where"): if the highlighted area isn't comfortably
+   visible — including under sticky/fixed bars such as your app header — it is scrolled into view
+   first (nearest scrollable ancestor or the page), then the highlight starts.
+2. **A new stage** (next clue, next round, reveal → question, assembly, reward, restored postcard):
+   if the new objective isn't in a comfortable position it is brought to the top of the visible
+   area, and keyboard focus moves to it (`preventScroll`, so no extra jump).
+Both respect `prefers-reduced-motion` (instant instead of smooth).
+
 ### Note for the video teammate (Ogy video)
 The finale ends on `ogy-1-vue-du-chemin-de-fer.jpg`, which is the same viewpoint as the opening
 of `resources/ai-renders/ogy-720p.mov` (station, telegraph pole, grazing sheep). Verified frame
@@ -92,6 +137,9 @@ board the dealer watermark strip along the bottom edge is cropped out of view.
 | Postmark "26 November 1906" (Ellezelles) | Legible postmark: *ELLEZELLES 26 NOVE 14-15 1906* |
 | Cyclist on the tracks, name sign, Hôtel National + restaurant sign, locomotive at the platform, tall trees, sheep | Direct visual observations |
 | Ogy: someone in a dark coat and cap on the platform; someone below the "OGY" name sign | Direct visual observations (checked at full resolution) |
+| Ellezelles: several other people standing on the tracks facing the camera; the caption printed in red | Direct visual observations |
+| Flobecq: a child holding a hoop (locomotive card); the same Hôtel National on two cards from different viewpoints | Direct visual observations (hotel name legible on both) |
+| "More than a century ago" (1906 postmark) | Arithmetic from the legible postmark |
 | The three stations share a round window high in the gable | Visual observation on all three cards (no claim about *why*) |
 | "Everyone gets off" | Translation of the printed caption — **not** a claim that Ogy was the terminus |
 | The torn postcard collected along the walk | **Fictional game device** |
@@ -124,4 +172,38 @@ wwwroot/puzzles/img/         The seven approved photographs
 - `PuzzleFrame` loads the scoped-CSS bundle through `<HeadContent>`, so `index.html` is untouched.
 - Input: Pointer Events only (mouse, touch, pen), `touch-action` set on drag surfaces, no HTML5
   drag-and-drop. Alternatives: tap-to-place, keyboard (Tab/Enter/Space), "Hold to arrive",
-  invisible keyboard targets on photographs, reduced-motion highlights.
+  invisible keyboard targets on photographs, `prefers-reduced-motion` respected.
+
+## Changelog
+
+### v2 — `fix(puzzles): resolve hint interaction crash and refine mobile gameplay`
+No breaking changes: the four puzzle components' parameters, `PuzzleCompletedArgs`,
+`FinaleCompletedArgs`, `OnReadyToContinue` behaviour and fragment ids are unchanged.
+
+**Fixes**
+- **Crash (present in v1 `3aad615`):** tapping an object while its requested hint highlight was
+  still showing gave two sibling elements the same render key and stopped the app ("An unhandled
+  error has occurred"). Fixed with separate key spaces; regression-tested on every puzzle.
+- A hint highlight is cancelled whenever the objective changes, so it can never carry over to (and
+  give away) the next clue, round, person or piece.
+- Requested visual hints are brought into view before they start (they could appear off-screen on
+  phones); stage changes bring the new objective into view and move keyboard focus to it.
+- Reward messages follow the pieces actually collected, in any order (Ogy no longer says "the last
+  piece" when only two of three are recovered).
+- Ellezelles: the men standing next to the cyclist no longer count as the cyclist.
+- Preview host: reopening a completed finale is restored, not replayed; cinematic once per journey.
+
+**Gameplay refinements**
+- Ellezelles: clearer clues; observations point out a second real detail; the optional 1906
+  postmark stays reachable after the reward ("Look again"); optional "Look closer" zoom.
+- Flobecq: rounds go from easy to close comparison (locomotive → trees → a text-free crop of the
+  Hôtel National's window); two-column table on phones with the magnifier and hint control pinned;
+  any postcard can be opened full size ("Look closer").
+- Ogy: rails visible through the mist before dragging; new instruction; either person visible on
+  the postcard answers the observation question; optional zoom.
+- Fragment collection: "Where was this postcard taken?" mystery and accurate piece descriptions;
+  one optional "Talk about it" prompt per stop.
+- Finale: the common-detail question no longer gives away "near the roofs" (the first hint does);
+  ending "You've seen this station before…" with a reminder of the earlier Ogy view.
+
+### v1 — `3aad615` initial integration version

@@ -6,7 +6,12 @@ namespace souvenir.Puzzles.Logic;
 /// <param name="Id">Stable id, also used as a text key.</param>
 /// <param name="Region">Where it is, in normalised image coordinates.</param>
 /// <param name="Required">Required targets complete the puzzle; optional ones are bonus discoveries.</param>
-public sealed record DiscoveryTarget(string Id, NormRect Region, bool Required = true);
+/// <param name="Distractors">
+/// Nearby look-alikes (e.g. other people). A tap squarely on one is a miss even if it
+/// falls inside this target's enlarged touch area, so neighbours never count as correct.
+/// </param>
+public sealed record DiscoveryTarget(string Id, NormRect Region, bool Required = true,
+    IReadOnlyList<NormRect>? Distractors = null);
 
 public enum DiscoveryOutcome { Found, AlreadyFound, Miss }
 
@@ -43,6 +48,12 @@ public sealed class DiscoveryState
 
     public DiscoveryResult Tap(double x, double y, double minWidth = 0, double minHeight = 0)
     {
+        foreach (var t in _targets)
+        {
+            if (t.Distractors is { Count: > 0 } ds && !t.Region.Contains(x, y) && ds.Any(d => d.Contains(x, y)))
+                return new(DiscoveryOutcome.Miss, null);
+        }
+
         var index = HitTesting.Find(_targets.Select(t => t.Region).ToList(), x, y, 0.2, minWidth, minHeight);
         if (index is null) return new(DiscoveryOutcome.Miss, null);
 

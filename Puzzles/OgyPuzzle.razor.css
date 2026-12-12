@@ -45,7 +45,7 @@
 }
 
 .pz-ogy-mist img {
-    filter: blur(9px) sepia(0.5) brightness(1.22) contrast(0.55);
+    filter: blur(6px) sepia(0.45) brightness(1.18) contrast(0.6);
     transform: scale(1.06);
 }
 
@@ -53,7 +53,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: rgba(245, 238, 223, 0.55);
+    background: rgba(245, 238, 223, 0.45);
 }
 
 .pz-ogy-missing {
@@ -161,7 +161,7 @@
 
 .pz-ogy-caption {
     text-align: center;
-    animation: pz-fade-up 600ms 300ms var(--pz-ease-out) both;
+    animation: pz-fade-up 600ms 900ms var(--pz-ease-out) both;
 }
 
 .pz-ogy-caption-static { text-align: center; }

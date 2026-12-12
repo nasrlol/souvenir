@@ -34,13 +34,46 @@ public static class PuzzleText
             "Stuck? A hint is just a tap away.",
             "Un coup de pouce ? Demandez un indice.");
 
-        // Fragment collection
+        // Optional enlarged view of a photograph
+        public static string ZoomIn => T("Look closer", "Agrandir");
+        public static string ZoomOut => T("Whole postcard", "Carte entière");
+
+        // Fragment collection: the torn-postcard mystery
         public static string PiecesRecovered => T("{0} of 3 pieces recovered", "Fragments retrouvés ({0} sur 3)");
         public static string NewPiece => T("New piece", "Nouveau");
-        public static string AllPiecesFound => T(
-            "All three pieces found — time to put the postcard back together!",
-            "Vous avez les trois fragments ! Il est temps de reconstituer la carte postale.");
         public static string CollectionLabel => T("Your torn postcard", "Votre carte postale déchirée");
+        public static string MysteryQuestion => T(
+            "Where was this postcard taken?",
+            "Où cette photo a-t-elle été prise ?");
+        public static string TalkAbout => T("Talk about it:", "Parlons-en !");
+
+        /// <summary>What each piece visibly shows (fragment index 0..2 = Ellezelles, Flobecq, Ogy pieces).</summary>
+        public static string PieceShows(int fragment) => fragment switch
+        {
+            0 => T(
+                "rooftops, a tall pole and grazing sheep",
+                "des toits, un grand poteau et des moutons qui broutent"),
+            1 => T("tall trees and more sheep in the field", "de grands arbres et des moutons dans un pré"),
+            2 => T("a brick building behind a hedge", "un bâtiment en briques derrière une haie"),
+            _ => string.Empty,
+        };
+
+        /// <summary>Reward message derived from the actual collected pieces (any order).</summary>
+        public static string CollectionMessage(int newFragment, int count, bool centreMissing) => count switch
+        {
+            <= 1 => string.Format(T(
+                "You've found part of an old postcard: {0}. Its edges are torn, and the place it shows is still a mystery.",
+                "Vous avez trouvé un fragment de carte postale. On y voit {0}. Les bords sont déchirés et le lieu reste un mystère."), PieceShows(newFragment)),
+            2 when centreMissing => string.Format(T(
+                "Another piece fits: {0}. The picture is beginning to appear, but the most important part — the middle — is still missing.",
+                "Sur ce nouveau fragment, vous voyez {0}. L’image se dessine, mais il manque encore le plus important… le milieu !"), PieceShows(newFragment)),
+            2 => string.Format(T(
+                "Another piece fits: {0}. The picture is taking shape — just one piece is still missing.",
+                "Sur ce nouveau fragment, vous voyez {0}. L’image prend forme. Il ne manque plus qu’un fragment !"), PieceShows(newFragment)),
+            _ => T(
+                "All three pieces are recovered. Somewhere along your journey, you've already seen the place they reveal.",
+                "Vous avez retrouvé les trois fragments. Le lieu qu’ils révèlent, vous l’avez déjà vu au cours du voyage."),
+        };
     }
 
     public static class Ellezelles
@@ -61,9 +94,11 @@ public static class PuzzleText
         public static string Prompt(string targetId) => targetId switch
         {
             PuzzleAssets.TargetCyclist => T(
-                "Can you find someone with a bicycle?",
-                "Voyez-vous quelqu’un avec un vélo ?"),
-            PuzzleAssets.TargetNameSign => T("Now find the station's name.", "Trouvez maintenant le nom de la gare."),
+                "Someone has brought their bicycle right onto the railway tracks. Can you spot them?",
+                "Quelqu’un se tient sur la voie avec son vélo. Voyez-vous cette personne ?"),
+            PuzzleAssets.TargetNameSign => T(
+                "Imagine arriving here by train. How would you know which station you had reached?",
+                "Imaginez que vous arrivez ici en train. Comment sauriez-vous dans quelle gare vous êtes ?"),
             _ => string.Empty,
         };
 
@@ -78,14 +113,14 @@ public static class PuzzleText
         public static string Observation(string targetId) => targetId switch
         {
             PuzzleAssets.TargetCyclist => T(
-                "A man with his bicycle, standing right on the tracks.",
-                "Un homme se tient sur la voie avec son vélo."),
+                "There they are — a man with his bicycle, right between the rails. Look around: several other people are standing on the tracks too, facing the camera.",
+                "Le voilà, cet homme avec son vélo, entre les rails ! Regardez autour de lui. D’autres personnes se tiennent aussi sur les voies, face à l’appareil photo."),
             PuzzleAssets.TargetNameSign => T(
-                "The station's name sign: ELLEZELLES.",
-                "On lit « ELLEZELLES » sur le panneau de la gare."),
+                "The station's name sign: ELLEZELLES. The same name is printed in red along the bottom of the postcard: “Ellezelles. — La Gare.” — the station.",
+                "Le panneau de la gare indique « ELLEZELLES ». Retrouvez ce nom en rouge au bas de la carte postale, dans la légende « Ellezelles. — La Gare. »."),
             PuzzleAssets.TargetPostmark => T(
-                "Bonus find! The postmark says this card was posted in Ellezelles on 26 November 1906.",
-                "Belle trouvaille ! Le cachet de la poste indique que cette carte a été envoyée d’Ellezelles le 26 novembre 1906."),
+                "Bonus find! The postmark says this card was posted in Ellezelles on 26 November 1906 — more than a century ago.",
+                "Belle trouvaille ! Le cachet de la poste indique que cette carte a été envoyée d’Ellezelles le 26 novembre 1906, il y a plus d’un siècle."),
             _ => string.Empty,
         };
 
@@ -93,15 +128,19 @@ public static class PuzzleText
         public static string EarlyFind => T(
             "Good eye — you found that before I even asked!",
             "Quel coup d’œil ! Vous avez devancé ma question.");
+        public static string CluesLabel => T("Clues", "Indices");
+        public static string StepFound => T("found", "trouvé");
+        public static string StepCurrent => T("current clue", "indice en cours");
+        public static string StepLater => T("later", "à venir");
 
         public static string Hint(string targetId, int level) => (targetId, level) switch
         {
             (PuzzleAssets.TargetCyclist, 1) => T(
-                "Look at the people around the tracks.",
-                "Observez les gens près des voies."),
+                "Look at the people standing on the tracks.",
+                "Observez les personnes qui se tiennent sur les voies."),
             (PuzzleAssets.TargetCyclist, 2) => T(
-                "Look between the rails, near the middle of the picture.",
-                "Regardez entre les rails, vers le milieu de l’image."),
+                "The bicycle is between the rails, near the middle of the picture.",
+                "Le vélo est entre les rails, vers le milieu de l’image."),
             (PuzzleAssets.TargetNameSign, 1) => T("Look at the station building.", "Regardez le bâtiment de la gare."),
             (PuzzleAssets.TargetNameSign, 2) => T(
                 "High on the wall of the building on the right, a sign carries a name.",
@@ -109,9 +148,14 @@ public static class PuzzleText
             _ => string.Empty,
         };
 
-        public static string FragmentMessage => T(
-            "A piece of an old postcard… rooftops and a tall pole. But where is it?",
-            "Des toits, un grand poteau… Où a-t-on pris cette photo ?");
+        public static string PostmarkInvite => T(
+            "There's one more secret hidden on this postcard…",
+            "Cette carte postale cache encore un secret…");
+        public static string LookAgain => T("Look again", "Regarder à nouveau");
+        public static string BackToPiece => T("Back to your piece", "Revenir au fragment");
+        public static string Conversation => T(
+            "Why do you think so many people are standing on the tracks?",
+            "À votre avis, pourquoi tant de gens se tiennent-ils sur les voies ?");
     }
 
     public static class Flobecq
@@ -135,10 +179,12 @@ public static class PuzzleText
             ("trees", 2) => T(
                 "Look for a road lined with very tall, bare trees.",
                 "Cherchez une route bordée de très grands arbres sans feuilles."),
-            ("hotel", 1) => T("Read the lettering on the buildings.", "Lisez les inscriptions sur les façades."),
+            ("hotel", 1) => T(
+                "Look closely at the windows of each building.",
+                "Observez les fenêtres de chaque bâtiment."),
             ("hotel", 2) => T(
-                "Look for a hotel's name in big letters on a street corner.",
-                "À un coin de rue, cherchez le nom d’un hôtel en grandes lettres."),
+                "Look for a tall window with lace curtains in a brick wall, on a street corner.",
+                "Au coin d’une rue, cherchez une haute fenêtre aux rideaux de dentelle dans un mur de briques."),
             ("locomotive", 1) => T("Look along the railway tracks.", "Suivez les rails du regard."),
             ("locomotive", 2) => T(
                 "Look for a locomotive with a tall chimney at the platform.",
@@ -149,14 +195,14 @@ public static class PuzzleText
         public static string Observation(string roundId) => roundId switch
         {
             "trees" => T(
-                "“Rue de la gare” — the station street. Tall trees line the road.",
-                "De grands arbres bordent la « Rue de la gare »."),
+                "“Rue de la gare” — the station street. Tall trees line the road, and on the corner on the left you can read “HOTEL NATIONAL”.",
+                "De grands arbres bordent la « Rue de la gare ». Au coin de la rue, à gauche, on peut lire « HOTEL NATIONAL »."),
             "hotel" => T(
-                "On this card, titled “La Station”: the Hôtel National, with a restaurant sign by the door. You may have spotted the same hotel on Rue de la gare!",
-                "Sur la carte « La Station », une enseigne de restaurant se trouve près de la porte de l’Hôtel National. Vous avez peut-être déjà repéré cet hôtel dans la rue de la gare !"),
+                "That window belongs to the Hôtel National — the same hotel you saw on Rue de la gare, now from another viewpoint. This card is titled “La Station”.",
+                "C’est une fenêtre de l’Hôtel National ! Vous avez déjà vu cet hôtel dans la rue de la gare. Sur cette carte intitulée « La Station », on le voit sous un autre angle."),
             "locomotive" => T(
-                "A locomotive at the platform of Flobecq station, while people watch.",
-                "En gare de Flobecq, des gens regardent la locomotive à quai."),
+                "A locomotive at the platform of Flobecq station, while people watch — on the left, a child is holding a hoop.",
+                "En gare de Flobecq, des gens regardent la locomotive à quai. Sur la gauche, un enfant tient un cerceau."),
             _ => string.Empty,
         };
 
@@ -194,17 +240,21 @@ public static class PuzzleText
                 "Magnified detail showing tall bare branches above a road.",
                 "Gros plan sur de hautes branches sans feuilles au-dessus d’une route."),
             "hotel" => T(
-                "Magnified detail showing the letters of a hotel sign.",
-                "Gros plan sur les lettres d’une enseigne d’hôtel."),
+                "Magnified detail showing a tall window with lace curtains in a brick wall.",
+                "Gros plan sur une haute fenêtre aux rideaux de dentelle dans un mur de briques."),
             "locomotive" => T(
                 "Magnified detail showing a tall chimney beside the tracks.",
                 "Gros plan sur une haute cheminée près des rails."),
             _ => T("Magnified detail from one of the postcards", "Détail agrandi d’une des cartes postales"),
         };
         public static string DetailCount => T("Detail {0} of {1}", "Détail {0} sur {1}");
-        public static string FragmentMessage => T(
-            "Tall trees and sheep in a field… where could this be?",
-            "De grands arbres, des moutons dans un pré… Où sommes-nous ?");
+        public static string TableLabel => T("Postcards of Flobecq", "Cartes postales de Flobecq");
+        public static string InspectLabel => T("Look closer at {0}", "Agrandir la carte « {0} »");
+        public static string ChooseThis => T("This is the one", "C’est celle-ci");
+        public static string BackToAll => T("Back to all postcards", "Revoir toutes les cartes");
+        public static string Conversation => T(
+            "Can you recognise the same hotel from another angle?",
+            "Reconnaissez-vous le même hôtel sous un autre angle ?");
     }
 
     public static class Ogy
@@ -212,8 +262,8 @@ public static class PuzzleText
         public const string Title = "Ogy";
         public const string Caption = "Ogy. — Tout le monde descend.";
         public static string Instruction => T(
-            "Drag the glowing dot along the rails to the dashed circle.",
-            "Faites glisser le point lumineux sur les rails jusqu’au cercle en pointillés.");
+            "Drag the glowing dot along the rails to the dashed circle to bring Ogy station into focus.",
+            "Faites glisser le point lumineux sur les rails jusqu’au cercle en pointillés pour voir apparaître la gare d’Ogy.");
         public static string Completed => T("You've arrived at Ogy.", "Vous voilà à Ogy !");
         public static string HoldToArrive => T("Hold to arrive", "Maintenir pour arriver");
         public static string Alt => T(
@@ -223,21 +273,23 @@ public static class PuzzleText
         public static string TrackHint(int level) => level switch
         {
             1 => T(
-                "Start near the bottom right and slide up to the left.",
-                "Partez du bas à droite et glissez vers le haut à gauche."),
+                "Start at the glowing light on the rails, at the bottom right.",
+                "Partez du point lumineux sur les rails, en bas à droite."),
             2 => T(
-                "Lift your finger for a break. You can also hold the button below the postcard.",
-                "Levez le doigt pour faire une pause. Vous pouvez aussi appuyer longuement sur le bouton sous la carte."),
+                "Slide your finger along the rails towards the platform on the left — the picture clears as you go.",
+                "Glissez le doigt sur les rails vers le quai, à gauche. L’image devient plus nette à mesure que vous avancez."),
             _ => string.Empty,
         };
 
         public static string ObservePrompt => T(
-            "“Tout le monde descend” — “everyone gets off”, says the caption. But the station isn't empty: can you find someone on the platform?",
-            "« Tout le monde descend », dit la légende. La gare n’est pourtant pas vide. Voyez-vous quelqu’un sur le quai ?");
+            "“Tout le monde descend” — “everyone gets off”, says the caption. But the station isn't empty: can you spot someone who's still here?",
+            "« Tout le monde descend », dit la légende. La gare n’est pourtant pas vide. Qui est encore là ?");
 
         public static string ObserveHint(int level) => level switch
         {
-            1 => T("Look along the platform, near the canopy.", "Regardez le long du quai, près de l’auvent."),
+            1 => T(
+                "Look along the platform and around the station building.",
+                "Regardez le long du quai et autour du bâtiment de la gare."),
             2 => T(
                 "Someone in a dark coat stands at the left end of the platform, by the canopy posts.",
                 "À l’extrémité gauche du quai, une personne en manteau sombre se tient près des poteaux de l’auvent."),
@@ -250,18 +302,21 @@ public static class PuzzleText
                 "Someone in a dark coat and cap stands on the platform, by the canopy.",
                 "Une personne en manteau sombre et en casquette se tient sur le quai, près de l’auvent."),
             PuzzleAssets.TargetSignPerson => T(
-                "Bonus find! Someone stands just below the station's name sign: OGY.",
-                "Belle trouvaille ! Quelqu’un se tient juste sous le panneau « OGY »."),
+                "Someone stands just below the station's name sign: OGY.",
+                "Quelqu’un se tient juste sous le panneau « OGY »."),
             _ => string.Empty,
         };
 
+        public static string SomeoneElse => T(
+            "And there's someone else at the station too — did you notice them?",
+            "Une autre personne se trouve aussi à la gare. L’avez-vous remarquée ?");
         public static string ObserveTargetLabel => T("Someone on the platform", "Une personne sur le quai");
         public static string ObserveBonusLabel => T(
             "Someone below the name sign",
             "Une personne sous le nom de la gare");
-        public static string FragmentMessage => T(
-            "Look at the building on this piece. What do you recognise?",
-            "Regardez le bâtiment sur ce fragment. Que reconnaissez-vous ?");
+        public static string Conversation => T(
+            "Which parts of Ogy station would you recognise if you saw them again?",
+            "Quels détails de la gare d’Ogy reconnaîtriez-vous si vous les revoyiez ?");
     }
 
     public static class Finale
@@ -271,16 +326,18 @@ public static class PuzzleText
             "Collect all three pieces along the line to open the finale.",
             "Retrouvez les trois fragments le long de la ligne pour accéder à l’énigme finale.");
         public static string ThreadQuestion => T(
-            "These three stations share a distinctive architectural detail near their roofs. Can you find it?",
-            "Les trois gares ont un détail en commun près du toit. Saurez-vous le retrouver ?");
+            "Look closely at these three station buildings. Can you find an unusual detail that appears on all of them?",
+            "Observez ces trois gares. Saurez-vous repérer un détail inhabituel qu’elles ont en commun ?");
         public static string ThreadSolved => T(
-            "All three postcards show a round window high in the gable.",
-            "Sur les trois cartes, on voit une fenêtre ronde en haut du pignon.");
-        public static string ThreadMiss => T("Not quite — look near the roofs.", "Presque ! Regardez près des toits.");
+            "The same round window, high in the gable, appears on all three postcards.",
+            "Sur les trois cartes, on voit la même fenêtre ronde en haut du pignon.");
+        public static string ThreadMiss => T(
+            "Not quite — look for something unusual that all three share.",
+            "Presque ! Cherchez un détail inhabituel qui se retrouve sur les trois gares.");
 
         public static string ThreadHint(int level) => level switch
         {
-            1 => T("Look up, near the top of each station building.", "Regardez le haut de chaque bâtiment."),
+            1 => T("Look up, near the roofs.", "Levez les yeux vers les toits."),
             2 => T(
                 "Look for a small round shape high on each gable wall.",
                 "Cherchez une petite forme ronde en haut de chaque pignon."),
@@ -320,6 +377,8 @@ public static class PuzzleText
             _ => string.Empty,
         };
 
+        public static string MemoriesLabel => T("Station memories", "Souvenirs des gares");
+        public static string TrayLabel => T("Loose postcard pieces", "Fragments à placer");
         public static string ChooseWindow => T("Round window, high on the wall", "Fenêtre ronde en haut du mur");
         public static string ChooseSign => T("Station name sign", "Panneau portant le nom de la gare");
         public static string ChoosePostmark => T("Postmark", "Cachet de la poste");
@@ -350,12 +409,19 @@ public static class PuzzleText
 
         public static string RestoredTitle => T("Postcard restored!", "Carte postale reconstituée !");
         public const string Caption = "Ogy. — Vue du chemin de fer.";
+        public static string SeenBefore => T("You've seen this station before.", "Vous avez déjà vu cette gare.");
         public static string Reveal => T(
-            "Your torn postcard shows Ogy — the station you've just reached, seen from the fields.",
-            "Votre carte montre la gare d’Ogy, vue depuis les champs. C’est là que vous venez d’arriver.");
+            "You discovered Ogy from beside the railway tracks. Now see the same station from across the fields.",
+            "Vous avez découvert la gare d’Ogy depuis le bord des voies. Regardez-la maintenant depuis l’autre côté du pré.");
         public static string Closing => T(
-            "Three stations visited, one memory restored.",
-            "Trois gares visitées, un souvenir retrouvé.");
+            "Three stations visited. One memory restored.",
+            "Trois gares visitées. Un souvenir retrouvé.");
+        public static string EarlierView => T(
+            "Earlier: Ogy from beside the tracks",
+            "Plus tôt, la gare d’Ogy vue du bord des voies");
+        public static string EarlierAlt => T(
+            "The earlier postcard of Ogy station, seen from beside the tracks.",
+            "La première carte postale de la gare d’Ogy, vue du bord des voies.");
         public static string RevealAlt => T(
             "Old postcard of Ogy station seen across a field with grazing sheep.",
             "Carte postale ancienne de la gare d’Ogy vue depuis un pré où broutent des moutons.");

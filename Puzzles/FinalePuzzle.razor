@@ -10,7 +10,7 @@
        chemin de fer". The completion event is raised when the reveal ends
        (or immediately if the component is torn down mid-reveal).
 *@
-<PuzzleFrame Title="@PuzzleText.Finale.Title" Eyebrow="@Eyebrow" Instruction="@Instruction" CssClass="pz-finale">
+<PuzzleFrame @ref="_frame" Title="@PuzzleText.Finale.Title" Eyebrow="@Eyebrow" Instruction="@Instruction" CssClass="pz-finale">
     @switch (_phase)
     {
         case Phase.Locked:
@@ -36,7 +36,7 @@
 
         case Phase.Thread:
         case Phase.ThreadSolved:
-            <div class="pz-memories" role="group" aria-label="@T("Station memories", "Souvenirs des gares")" style="--cols:@MemoryColumnsCss">
+            <div class="pz-memories" role="group" aria-label="@PuzzleText.Finale.MemoriesLabel" style="--cols:@MemoryColumnsCss">
                 @for (var i = 0; i < _memories.Count; i++)
                 {
                     var index = i;
@@ -79,7 +79,7 @@
         default:
             @if (_phase == Phase.Revealed)
             {
-                <p class="pz-restored-title" data-restored>@PuzzleText.Finale.RestoredTitle</p>
+                <p class="pz-restored-title" data-restored tabindex="-1" @ref="_restoredTitle">@PuzzleText.Finale.RestoredTitle</p>
             }
             <div class="pz-board-wrap @(_phase is Phase.Merging or Phase.Revealed ? "is-growing" : null)">
                 <div class="pz-board @(_phase is Phase.Merging or Phase.Revealed ? "is-merging" : null) @(_phase == Phase.Revealed ? "is-revealed" : null)"
@@ -121,7 +121,7 @@
 
             @if (_phase == Phase.Assembly)
             {
-                <div class="pz-tray" role="group" aria-label="@T("Loose postcard pieces", "Morceaux de la carte postale")">
+                <div class="pz-tray" role="group" aria-label="@PuzzleText.Finale.TrayLabel">
                     @for (var p = 0; p < PuzzleAssets.PieceCount; p++)
                     {
                         var piece = p;
@@ -154,7 +154,13 @@
             {
                 <p class="pz-caption pz-finale-caption">@PuzzleText.Finale.Caption</p>
                 <div class="pz-restored-text" role="status" aria-live="polite">
+                    <p class="pz-restored-seen">@PuzzleText.Finale.SeenBefore</p>
                     <p class="pz-restored-reveal">@PuzzleText.Finale.Reveal</p>
+                    <figure class="pz-earlier">
+                        <img src="@PuzzleAssets.OgyPlatform.Src" alt="@PuzzleText.Finale.EarlierAlt" draggable="false"
+                             style="aspect-ratio:@PuzzleAssets.OgyPlatform.AspectCss" />
+                        <figcaption>@PuzzleText.Finale.EarlierView</figcaption>
+                    </figure>
                     <p class="pz-restored-closing">@PuzzleText.Finale.Closing</p>
                 </div>
             }
@@ -193,6 +199,9 @@
     private int _assemblyMessageKey;
     private int? _animatePiece;
     private bool _moveFocus;
+    private PuzzleFrame? _frame;
+    private ElementReference _restoredTitle;
+    private bool _revealRestored;
     private bool _restored;
 
     /// <summary>The fragments the host has recorded; the finale opens only with all three.</summary>
@@ -220,13 +229,17 @@
     private async Task RequestThreadHintAsync()
     {
         if (_phase != Phase.Thread || IsFlashing) return;
-        if (_threadHints.Request() >= HintLadder.MaxLevel) await FlashAsync();
+        if (_threadHints.Request() < HintLadder.MaxLevel) return;
+        // Bring at least one of the three windows into view; the flash shows on all three.
+        var targets = _memories.Select((m, i) => _memoryRefs[i] is { } surface ? HintTarget(surface.Element, m.Card.Target) : null);
+        await FlashAsync(targets);
     }
 
     private async Task RequestAssemblyHintAsync()
     {
         if (_phase != Phase.Assembly || IsFlashing) return;
-        if (_assemblyHints.Request() >= HintLadder.MaxLevel) await FlashAsync();
+        if (_assemblyHints.Request() < HintLadder.MaxLevel) return;
+        await FlashAsync(GhostSlot is int slot ? [HintTarget(_slotRefs[slot])] : null);
     }
 
     /// <summary>Grid columns proportional to each photo's aspect ratio, so all memories share one height.</summary>
@@ -303,6 +316,17 @@
             }
         }
 
+        if (_revealRestored)
+        {
+            _revealRestored = false;
+            QueueStageReveal();
+            await FlushStageRevealAsync(_restoredTitle, _restoredTitle);
+        }
+        else if (_frame is not null)
+        {
+            await FlushStageRevealAsync(_frame.HeaderElement, _frame.TitleElement);
+        }
+
         if (_animatePiece is int placed)
         {
             _animatePiece = null;
@@ -359,8 +383,8 @@
 
     private async Task SolveThreadAsync(int firstCard)
     {
+        CancelFlash();
         _phase = Phase.ThreadSolved;
-        EndFlash();
         _threadMessage = null;
         if (_threadHints.AnyHintUsed) _thread.MarkAssistanceUsed();
         // Light the window on every card, one after another, starting with the tapped one.
@@ -379,7 +403,10 @@
     {
         if (_phase != Phase.ThreadSolved) return;
         _phase = Phase.Assembly;
-        _moveFocus = e.Detail == 0;
+        // Keyboard activation goes straight to the tray. A second focus
+        // change to the heading would pull focus away from the first piece.
+        if (e.Detail == 0) _moveFocus = true;
+        else QueueStageReveal();
         _assemblyHints.Reset();
     }
 
@@ -435,7 +462,7 @@
         switch (outcome)
         {
             case PlaceOutcome.Snapped:
-                EndFlash();
+                CancelFlash();
                 await DisposeDragBindingAsync(piece);
                 _assemblyMessage = null;
                 _assemblyHints.NoteActivity();
@@ -462,9 +489,11 @@
         await RefreshAsync();
         if (!await PauseAsync(1300)) return;
         _phase = Phase.Revealed;
+        _revealRestored = true;
         await RefreshAsync();
         if (!await PauseAsync(1600)) return;
         await RaiseCompletedAsync();
+        // A moment to take in the restored postcard before the host hands over.
         await RaiseReadyAsync(OnReadyToContinue);
     }
 

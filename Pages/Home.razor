@@ -196,12 +196,19 @@
                 }
                 @if (finale)
                 {
-                    <h2>@T("Ogy comes to life","Ogy reprend vie")</h2>
-                    <video controls playsinline preload="metadata" poster="puzzles/img/ogy-1-vue-du-chemin-de-fer.jpg" aria-label="@T("Ogy film reconstruction","Reconstitution filmée d’Ogy")">
-                        <source src="films/original-ogy.mp4" type='video/mp4; codecs="avc1.64001f, mp4a.40.2"' />
-                        <source src="films/original-ogy.webm" type="video/webm" />
-                    </video>
-                    <p>@T("A reconstruction of the view in your postcard.","Une reconstitution de la scène de votre carte postale.")</p>
+                    @if (newFinale && finished)
+                    {
+                        <h2>@T("Ogy comes to life","Ogy reprend vie")</h2>
+                        <video controls playsinline preload="metadata" poster="puzzles/img/ogy-1-vue-du-chemin-de-fer.jpg" aria-label="@T("Ogy film reconstruction","Reconstitution filmée d’Ogy")">
+                            <source src="films/original-ogy.mp4" type='video/mp4; codecs="avc1.64001f, mp4a.40.2"' />
+                            <source src="films/original-ogy.webm" type="video/webm" />
+                        </video>
+                        <p>@T("A reconstruction of the view in your postcard.","Une reconstitution de la scène de votre carte postale.")</p>
+                    }
+                    else
+                    {
+                        <button @onclick="() => Show(Panel.Films)"><RailIcon Name="film"/>@T("Watch the Ogy film", "Voir le film d’Ogy")</button>
+                    }
                     <button class="primary" @onclick="() => Travel(reverse ? 0 : 3)">@T("Continue to","Continuer vers") @(reverse ? "Ellezelles" : "Lessines") →</button>
                 }
                 else if (stop == 2 && fragments.Count == 3)

@@ -47,6 +47,7 @@
 
 .pz-title {
     margin: 0;
+    outline: none; /* focused programmatically on stage changes; not a tab stop */
     font-size: clamp(1.35rem, 4cqi, 1.9rem);
     line-height: 1.15;
 }
@@ -170,7 +171,7 @@
 .pz-frame ::deep .pz-prompt {
     flex: 1 1 240px;
     margin: 0;
-    font-size: clamp(1.08rem, 3.2vw, 1.3rem);
+    font-size: clamp(1.08rem, 3.2cqi, 1.3rem);
     font-weight: 600;
     line-height: 1.3;
     animation: pz-slide-up 420ms var(--pz-ease-out) both;
@@ -184,3 +185,33 @@
     font-weight: 600;
     animation: pz-pop 450ms var(--pz-ease-spring) both;
 }
+
+/* ---- Optional invitation (never blocks progress) ---- */
+.pz-frame ::deep .pz-invite {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 10px;
+    margin: 16px 0 0;
+    font-style: italic;
+    color: var(--pz-ink-soft);
+    animation: pz-slide-up 450ms 1600ms var(--pz-ease-out) both;
+}
+
+.pz-frame ::deep .pz-link-button {
+    appearance: none;
+    min-height: 44px;
+    padding: 0 0.4em;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-style: normal;
+    font-weight: 700;
+    color: var(--pz-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.pz-frame ::deep .pz-link-button:focus-visible { outline: 3px solid var(--pz-accent); outline-offset: 2px; border-radius: 4px; }

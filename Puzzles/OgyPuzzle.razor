@@ -5,15 +5,15 @@
     1. Follow the rails to the platform: dragging along the track clears the
        mist over the original postcard. Progress never goes backwards and
        survives lifting the finger. "Hold to arrive" is the accessible alternative.
-    2. "Tout le monde descend" — but the station isn't empty: find someone on
-       the platform (bonus: someone below the name sign).
+    2. "Tout le monde descend" — find either person, on the platform or below
+       the station’s name sign.
     No train is drawn or moved — the only thing arriving is the player.
 *@
-<PuzzleFrame Title="@PuzzleText.Ogy.Title" Eyebrow="@Eyebrow" Instruction="@Instruction" CssClass="pz-ogy">
+<PuzzleFrame @ref="_frame" Title="@PuzzleText.Ogy.Title" Eyebrow="@Eyebrow" Instruction="@Instruction" CssClass="pz-ogy">
     @if (_phase == Phase.Reward)
     {
         <FragmentCollection Position="3" CollectedFragmentIds="CollectedFragmentIds"
-                            AnimateNew="@(!_restored)" Message="@PuzzleText.Ogy.FragmentMessage" />
+                            AnimateNew="@(!_restored)" Conversation="@PuzzleText.Ogy.Conversation" />
     }
     else if (_phase is Phase.Tracking or Phase.Revealing)
     {
@@ -90,6 +90,7 @@
                       Highlight="@(IsFlashing ? _observe.NextRequired?.Region : null)"
                       HighlightKey="FlashKey"
                       KeyboardTargets="_keyboardTargets"
+                      Zoomable="true"
                       Style="@($"max-width:{MaxWidthCss(PuzzleAssets.OgyPlatform)};margin:0 auto;")" />
         <p class="pz-caption pz-ogy-caption-static">@PuzzleText.Ogy.Caption</p>
         <div class="pz-feedback" role="status" aria-live="polite">
@@ -116,10 +117,12 @@
     private readonly MistGeometry _mist = new(PuzzleAssets.OgyTrackPath[0], PuzzleAssets.OgyTrackPath[^1],
         PuzzleAssets.OgyPlatform.Width, PuzzleAssets.OgyPlatform.Height);
     private readonly DiscoveryState _observe = new(PuzzleAssets.OgyObserveTargets);
+    private (double, double) _trackBand;
     private readonly HintLadder _hints = new();
     private readonly CompletionGuard _guard = new();
     private ElementReference _stage;
     private PhotoSurface? _photo;
+    private PuzzleFrame? _frame;
     private DotNetObjectReference<OgyPuzzle>? _self;
     private Microsoft.JSInterop.IJSObjectReference? _binding;
     private IReadOnlyList<AccessibleTarget> _keyboardTargets = [];
@@ -155,6 +158,7 @@
 
     protected override void OnInitialized()
     {
+        _trackBand = _mist.TrackBand(_track.Path, marginPx: 70);
         _keyboardTargets =
         [
             new(PuzzleText.Ogy.ObserveTargetLabel, PuzzleAssets.OgyObserveTargets[0].Region,
@@ -182,6 +186,7 @@
         {
             StartTicker(seconds => _phase is Phase.Tracking or Phase.Observing && _hints.Advance(seconds));
         }
+        if (_frame is not null) await FlushStageRevealAsync(_frame.HeaderElement, _frame.TitleElement);
         if (!_bound && _phase == Phase.Tracking && !_imageFailed)
         {
             _bound = true;
@@ -275,7 +280,12 @@
     private async Task RequestTrackHintAsync()
     {
         if (_phase != Phase.Tracking || IsFlashing) return;
-        if (_hints.Request() >= HintLadder.MaxLevel) await FlashAsync();
+        if (_hints.Request() >= HintLadder.MaxLevel)
+        {
+            var p = _track.Path;
+            var area = new NormRect(p.Min(q => q.X) - 0.04, p.Min(q => q.Y) - 0.04, p.Max(q => q.X) + 0.04, p.Max(q => q.Y) + 0.04);
+            await FlashAsync([HintTarget(_stage, area)]);
+        }
     }
 
     private async Task SkipTrackAsync()
@@ -289,17 +299,18 @@
     private async Task RevealAsync()
     {
         if (_phase != Phase.Tracking) return;
+        CancelFlash();
         _phase = Phase.Revealing;
-        EndFlash();
         _dragging = false;
         _holding = false;
         if (_hints.AnyHintUsed) _assisted = true;
         StateHasChanged();
 
-        // Let the mist clear and the arrival land, then ask the observation question.
-        if (!await PauseAsync(1700)) return;
+        // Let the mist clear, the caption appear and the arrival land, then ask the observation question.
+        if (!await PauseAsync(2000)) return;
         _hints.Reset();
         _phase = Phase.Observing;
+        QueueStageReveal();
         await RefreshAsync();
     }
 
@@ -324,17 +335,23 @@
         _hints.NoteActivity();
         _photo?.ShowMarker(result.Target.Region, MarkerKind.Found);
         if (result.Outcome != DiscoveryOutcome.Found) return;
+        CancelFlash();
 
-        _observation = PuzzleText.Ogy.Observation(result.Target.Id);
+        // Either person is a correct answer: finding one completes the stop.
+        var other = _observe.Targets.Any(t => !_observe.Found.Contains(t.Id));
+        _observation = other
+            ? $"{PuzzleText.Ogy.Observation(result.Target.Id)} {PuzzleText.Ogy.SomeoneElse}"
+            : PuzzleText.Ogy.Observation(result.Target.Id);
         _observationKey++;
-        if (_observe.IsComplete) await CompleteAsync();
+        if (_observe.RequiredFound >= 1) await CompleteAsync();
         else StateHasChanged();
     }
 
     private async Task RequestObserveHintAsync()
     {
-        if (_phase != Phase.Observing || IsFlashing) return;
-        if (_hints.Request() >= HintLadder.MaxLevel) await FlashAsync();
+        if (_phase != Phase.Observing || IsFlashing || _observe.NextRequired is not { } next) return;
+        if (_hints.Request() >= HintLadder.MaxLevel && _photo is not null)
+            await FlashAsync([HintTarget(_photo.Element, next.Region)]);
     }
 
     private async Task ShowObserveAsync()
@@ -356,8 +373,9 @@
                 _assisted || _track.AssistanceUsed || _observe.AssistanceUsed || _hints.AnyHintUsed));
         }
 
-        if (!await PauseAsync(1900)) return;
+        if (!await PauseAsync(2600)) return;
         _phase = Phase.Reward;
+        QueueStageReveal();
         await RefreshAsync();
         await RaiseReadyAsync(OnReadyToContinue);
     }
@@ -366,9 +384,13 @@
     {
         if (_phase != Phase.Tracking) return "opacity:0;";
         var edge = _mist.EdgeFraction(_track.Progress) * 100;
-        var gradient = string.Create(CultureInfo.InvariantCulture,
+        var progress = string.Create(CultureInfo.InvariantCulture,
             $"linear-gradient({_mist.AngleDegrees:0.#}deg, transparent {edge - 7:0.##}%, #000 {edge + 7:0.##}%)");
-        return $"-webkit-mask-image:{gradient};mask-image:{gradient};";
+        // Thin the mist along the rails so they're recognisable before dragging.
+        var (c, w) = _trackBand;
+        var band = string.Create(CultureInfo.InvariantCulture,
+            $"linear-gradient({_mist.CrossAngleDegrees:0.#}deg, #000 {(c - w) * 100:0.##}%, rgba(0,0,0,.3) {(c - w * 0.45) * 100:0.##}%, rgba(0,0,0,.3) {(c + w * 0.45) * 100:0.##}%, #000 {(c + w) * 100:0.##}%)");
+        return $"-webkit-mask-image:{progress},{band};mask-image:{progress},{band};-webkit-mask-composite:source-in;mask-composite:intersect;";
     }
 
     private static string PointCss(NormPoint p) => string.Create(CultureInfo.InvariantCulture,
