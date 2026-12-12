@@ -1,0 +1,64 @@
+<section class="driver-panel" aria-label="@T("Manual driving", "Conduite manuelle")">
+    <div class="driver-top">
+        <small>@T("Manual driving", "Conduite manuelle") · @T("Demo", "Démo") ×24</small>
+        <strong class="speed">@speed <span>km/h</span></strong>
+    </div>
+    <div class="destination">
+        <h1 tabindex="-1">@(Ready ? $"{Station.All[Stop].Name} → {Station.All[next].Name}" : Station.All[Stop].Name)</h1>
+        <output aria-live="off">@(Ready ? Distance : "…")</output>
+    </div>
+    <div class="throttle" role="group" aria-label="@T("Select speed in km/h","Choisir une vitesse en km/h")">
+        <button class="brake" disabled="@(!Ready)" aria-pressed="@Pressed(0)" @onclick="() => OnSpeed.InvokeAsync(0)">
+            <span aria-hidden="true">■</span> @T("Brake","Frein")
+        </button>
+        @for (int i = 0; i < Speeds.Length; i++)
+        {
+            var setting = i + 1;
+            <button disabled="@(!Ready)" aria-pressed="@Pressed(setting)" aria-label="@($"{Speeds[i]} km/h")" @onclick="() => OnSpeed.InvokeAsync(setting)">@Speeds[i]</button>
+        }
+    </div>
+    <p role="status">@(!Ready ? T("Preparing the train…","Préparation du train…") : AtStation
+        ? T($"At {Station.All[Stop].Name}. Choose a speed to depart.", $"À {Station.All[Stop].Name}. Choisissez une vitesse pour partir.")
+        : level == 0 ? T("Stopped. Choose a speed to continue.", "À l’arrêt. Choisissez une vitesse pour repartir.")
+        : T($"The train stops automatically at {Station.All[next].Name}.", $"Arrêt automatique à {Station.All[next].Name}."))</p>
+    @if (AtStation)
+    {
+        <div class="platform">
+            <button disabled="@(!Ready)" @onclick="OnSpeak" aria-pressed="@Speaking.ToString().ToLowerInvariant()">
+                <img src="gaston/portrait.png" alt=""/>
+                <span>@(Speaking ? T("Stop story", "Arrêter le récit") : T("Listen to Gaston","Écouter Gaston"))<small>@T("Synthetic voice","Voix de synthèse")</small></span>
+            </button>
+            <button @onclick="OnEnd">@T("Visit station","Visiter la gare") →</button>
+        </div>
+    }
+    else
+    {
+        <div class="platform route-progress" aria-hidden="true">
+            <span>@Station.All[Stop].Name</span>
+            <progress max="@section" value="@(section - remaining)"></progress>
+            <span>@Station.All[next].Name</span>
+        </div>
+    }
+</section>
+@code {
+    [Parameter] public int Stop { get; set; }
+    [Parameter] public bool AtStation { get; set; }
+    [Parameter] public bool Speaking { get; set; }
+    [Parameter] public EventCallback<int> OnSpeed { get; set; }
+    [Parameter] public EventCallback OnSpeak { get; set; }
+    [Parameter] public EventCallback OnEnd { get; set; }
+
+    private static readonly int[] Speeds = [18, 36, 60];
+    private int level, speed, remaining, section, next = -1;
+    private bool Ready => next >= 0;
+    private string Pressed(int setting) => (level == setting).ToString().ToLowerInvariant();
+    private string Distance => remaining < 1000 ? $"{remaining} m" :
+        (remaining / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', French ? ',' : '.') + " km";
+
+    public void Report(int setting, int kmh, int metres, int nextStation)
+    {
+        if (next != nextStation || AtStation) section = Math.Max(1, metres);
+        (level, speed, remaining, next) = (setting, kmh, metres, nextStation);
+        StateHasChanged();
+    }
+}

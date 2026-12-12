@@ -17,7 +17,8 @@
 
   <Target Name="GenererIndexMedias" BeforeTargets="PrepareForBuild">
     <ItemGroup>
-      <FichiersMedias Include="wwwroot/trails/*.jpg;wwwroot/trails/*.mp4" Folder="trails" />
+      <FichiersMedias Include="wwwroot/trails/*.jpg" Folder="trails" />
+      <FichiersMedias Include="wwwroot/films/*.mp4" Folder="films" />
       <FichiersMedias Include="wwwroot/puzzles/img/*.jpg" Folder="puzzles/img" />
       <FichiersMedias Include="wwwroot/gallery/*.jpg;wwwroot/gallery/*.webp" Folder="gallery" />
     </ItemGroup>

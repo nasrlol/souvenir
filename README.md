@@ -1,19 +1,66 @@
-# Lignes du Souvenir
+# Les lignes du souvenir
 
-Run `dotnet run --launch-profile http` from the repository root with .NET 11. Open http://localhost:5161. On a physical phone use HTTPS for browser location permission.
+Ride Line 87 through Belgium’s Pays des Collines and collect postcards together, from home or on the trail.
 
-- Tap **Locate me** to follow the trail. Location stays on the device. Manual travel and puzzle access work away from the trail.
-- Tap **Route map** to select a station. The cab follows the supplied RAVeL GPX. The scenery is illustrative. Lessines denotes the end of the GPX, north of the railway station.
-- **Hear Gaston** uses device narration. Portraits in `wwwroot/gaston` are transparent 480 × 600 renders of the four poses in `Character-Designs/gaston_n1_3d.blend`.
-- Complete Ellezelles, Flobecq and Ogy in any order. Rebuild the final postcard at Ogy. Each puzzle awards one unique card.
-- Open **Family** to change players and compare scores on this device. Switching players restores their completed puzzles. A new player starts with an empty collection.
-- For multiple phones see [the family service](Server/README.md). Enter the same HTTPS server and family code on each device. Open or refresh the album to fetch the latest standings. Shared names are fixed at the first award in a room. Use nicknames. This service assumes trusted participants.
-- The [Android app](Mobile/) shares Razor pages, puzzles, GPS matching and assets with the web client.
+## Start the game
 
-## Verification
+Run the Blazor WebAssembly app from the repository root with the .NET 11 SDK.
 
-Run the optional family service and the web project locally. With Playwright and its Chromium browser installed, run `node tests/journey.cjs`. The smoke test uses an isolated browser context and creates a test family on the local service. It exercises GPS, the station components, keyboard puzzle completion, profiles, duplicate awards, ties and the finale.
+```powershell
+dotnet run --launch-profile http
+```
 
-## Rendering
+Open the line picker in [French](http://localhost:5161/) or [English](http://localhost:5161/?lang=en). Choose **L87**, pick a direction and starting station, then tap **Board at**. The four other lines offer RAVeL route guides.
 
-The shared streaming GPX reader discards adjacent duplicates and packs positions and trail distances for one binary transfer to the renderer. The nearest-segment calculation tests four segments at a time with Vector128. The mobile cab uses a fixed-distance route table, cached landscape and sprite atlas. A worker renders to OffscreenCanvas where supported, keeping at most one frame in flight. Other browsers draw on the main thread. The ride requests frames only while moving. Respect reduced motion by skipping travel animation.
+| Try it locally | What opens |
+| --- | --- |
+| [Cab at Ogy](http://localhost:5161/?ride=1&station=ogy&lang=en) | The first-person ride, skipping the picker |
+| [Manual driving](http://localhost:5161/?demo=1&lang=en) | A 24× simulation with speed controls, brakes and automatic station stops |
+| [Flobecq archive](http://localhost:5161/parcours-historique?station=flobecq) | Postcards and station history |
+
+With `ride=1` or `demo=1`, set `station` to `ellezelles`, `flobecq`, `ogy` or `lessines`. Use `lang=fr` to restore French.
+
+## Explore and collect
+
+- Jump between stops on **Route map**, rotate and zoom in **Explore**, or follow the 13.2 km [GPX trail](wwwroot/trails/trails.gpx) with **Locate me**. The illustrated cab ride follows the modern RAVeL to the N42 north of Lessines station. Check [route notes and detours](docs/history.md) before visiting.
+- Tap Gaston for a story in French or English. His voice is synthetic. **Films** includes reconstructions of Flobecq and Ogy and a regional montage.
+- At Ellezelles, Flobecq and Ogy, open **Time shutter**, align the postcard by eye and slide it across the camera view. Images and GPS coordinates stay on the device.
+- Fill the **Stamp book** with eight stamps. Solve the three station puzzles in any order, assemble their fragments in the Ogy finale and finish one extra challenge at each of the four stops.
+
+## Play together
+
+One phone needs no backend. Open **Family**, add nicknames and tap **Pass to** between turns. Each player keeps a separate local collection. The leaderboard counts distinct postcards and gives tied players the same rank.
+
+For multiple devices, start the [optional family API](Server/README.md) in a second terminal.
+
+```powershell
+dotnet run --project Server/Family.csproj
+```
+
+Open **Family → Play across phones → Create a family**. With the default server, **Share invitation** generates a link ending in `#family=<room-code>`. Share it privately. Accepting an invitation syncs this device’s nicknames and collected cards with the room.
+
+The local API uses port 5162. Localhost links work on the same computer. For phones, host the game and API over HTTPS. For a separate API host, enter its address and family code on each device.
+
+## Mobile
+
+Add the web app to your home screen in a supported browser. It needs a connection and HTTPS for phone GPS and camera access. The [Android project](Mobile/README.md) shares the game code and bundles the media. Build the APK with .NET MAUI and the Android SDK. No APK is included.
+
+## Checks and performance
+
+Run the [route check](tests/RouteCheck/README.md), API tests and phone adapter tests independently with .NET 11, PowerShell 7.3+ and Node.js 22.16+.
+
+```powershell
+dotnet run -c Release --project tests/RouteCheck
+./Server/Test-Family.ps1
+node --test Mobile/tests/phone.cjs
+```
+
+With the web app running, use Playwright and Chromium for the browser checks. The full journey also needs the local API and creates a test family.
+
+```powershell
+node tests/driving.cjs
+node tests/journey.cjs
+node tests/profile.cjs
+```
+
+GPS matching checks four trail segments at once with SIMD. The cab renderer keeps one frame in flight. See the [profiling guide](docs/performance.md) to compare worker and main-thread rendering and check idle activity.

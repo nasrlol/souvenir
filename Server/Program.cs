@@ -9,10 +9,8 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.W
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2048);
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
-    var origin = builder.Configuration["FamilyOrigin"];
-    if (!string.IsNullOrWhiteSpace(origin)) policy.WithOrigins(origin.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-    else if (builder.Environment.IsDevelopment()) policy.AllowAnyOrigin();
-    else policy.WithOrigins("http://localhost:5161", "https://localhost:7013");
+    var origins = builder.Configuration["FamilyOrigin"] ?? "http://localhost:5161,https://localhost:7013";
+    policy.WithOrigins(origins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     policy.WithMethods("GET", "POST").WithHeaders("Content-Type");
 }));
 
@@ -43,7 +41,7 @@ async Task<IResult> Board(string room, Submission? input, CancellationToken ct)
     if (input is not null &&
         (!IsId(input.Player) || string.IsNullOrWhiteSpace(input.Name) ||
          input.Name.Length > 20 || input.Name.Any(char.IsControl) ||
-         input.Card is not ("ellezelles" or "flobecq" or "ogy" or "finale")))
+         input.Card is not ("ellezelles" or "flobecq" or "ogy" or "finale" or "junction" or "square" or "timetable" or "crossing")))
         return Results.BadRequest();
 
     var path = Path.Combine(directory, room + ".json");
@@ -54,7 +52,8 @@ async Task<IResult> Board(string room, Submission? input, CancellationToken ct)
         List<Member> members = [];
         if (File.Exists(path))
         {
-            await using var file = File.OpenRead(path);
+            await using var file = new FileStream(path, FileMode.Open, FileAccess.Read,
+                FileShare.Read, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
             members = await JsonSerializer.DeserializeAsync<List<Member>>(file, json, ct)
                 ?? throw new InvalidDataException("Invalid family data");
         }
@@ -73,9 +72,17 @@ async Task<IResult> Board(string room, Submission? input, CancellationToken ct)
             if (member.Cards.Add(input.Card))
             {
                 var temp = path + ".tmp";
-                await using (var stream = File.Create(temp))
-                    await JsonSerializer.SerializeAsync(stream, members, json, ct);
-                File.Move(temp, path, overwrite: true);
+                try
+                {
+                    await using (var stream = File.Create(temp, 4096, FileOptions.Asynchronous))
+                        await JsonSerializer.SerializeAsync(stream, members, json, ct);
+                    File.Move(temp, path, overwrite: true);
+                }
+                finally
+                {
+                    // A phone can disconnect while a write is in flight.
+                    if (File.Exists(temp)) File.Delete(temp);
+                }
             }
         }
 

@@ -2,7 +2,6 @@
     Root wrapper for every puzzle screen. Defines the puzzle-specific visual
     properties (CSS custom properties) that child components inherit, and loads
     the scoped-CSS bundle without requiring changes to index.html.
-    The values are placeholders until the UI/UX teammate's design tokens exist.
 *@
 <HeadContent>
     <link rel="stylesheet" href="souvenir.styles.css" />
@@ -17,7 +16,7 @@
         <h2 id="@_titleId" class="pz-title">@Title</h2>
         @if (!string.IsNullOrEmpty(Instruction))
         {
-            <p class="pz-instruction">@Instruction</p>
+            <p class="pz-instruction" aria-live="polite">@Instruction</p>
         }
     </header>
     @ChildContent

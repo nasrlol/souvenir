@@ -1,13 +1,21 @@
-import { driver } from "./driver.js";
+import { driver, sampleRoute } from "./driver.js";
 
 // Keep one frame in flight, coalescing stale GPS/animation updates on slow phones.
 export function createCab(canvas,sample,length,stations) {
+    const route = sampleRoute(sample,length);
     let worker, fallback, size, latest, pending=false, dirty=false;
     const context=canvas.getContext("2d",{alpha:false});
+    function invalidate() {
+        if(!latest) return;
+        if(fallback) fallback.frame(...latest);
+        else if(pending) dirty=true;
+        else if(worker) send();
+    }
     function local() {
         worker?.terminate();
         worker=null;
-        fallback=driver(canvas,sample,length,stations);
+        pending=dirty=false;
+        fallback=driver(canvas,route,stations,invalidate);
         if(size) fallback.resize(...size);
         if(latest) fallback.frame(...latest);
     }
@@ -16,24 +24,28 @@ export function createCab(canvas,sample,length,stations) {
         dirty=false;
         worker.postMessage({frame:latest});
     }
-    if(typeof OffscreenCanvas==="undefined" || typeof Worker==="undefined") local();
+    if(typeof OffscreenCanvas==="undefined" || typeof Worker==="undefined" || typeof createImageBitmap==="undefined") local();
     else try {
         worker=new Worker(new URL("./render-worker.js",import.meta.url),{type:"module"});
         worker.onerror=event=>{event.preventDefault();local();};
         worker.onmessage=({data})=>{
+            if(data==="refresh"){invalidate();return;}
             if(data.width===canvas.width && data.height===canvas.height) context.drawImage(data,0,0);
             data.close();
             pending=false;
             if(dirty) send();
         };
-        const route=new Float32Array(2*(Math.ceil(length/10)+1));
-        for(let i=0;i<route.length;i+=2) route.set(sample(i*5),i);
-        worker.postMessage({route,length,stations},[route.buffer]);
+        // Keep the ~10 KB route available if module loading fails asynchronously.
+        worker.postMessage({route,stations});
     } catch {local();}
     return {
         resize() {
-            const w=canvas.clientWidth,h=canvas.clientHeight,ratio=Math.min(2,devicePixelRatio);
-            if(!w||!h) return;
+            const w=canvas.clientWidth,h=canvas.clientHeight;
+            if(!w || !h) return;
+            // Bound full-frame rasterisation and transfers independently of map
+            // and UI density, especially on 3x phones and large tablet displays.
+            const ratio=Math.min(1.5,devicePixelRatio,Math.sqrt(330000/(w*h)));
+            if(size && w===size[0] && h===size[1] && ratio===size[2]) return;
             size=[w,h,ratio];
             if(fallback) fallback.resize(...size);
             else {
@@ -44,10 +56,8 @@ export function createCab(canvas,sample,length,stations) {
         },
         frame(...args) {
             latest=args;
-            if(fallback) fallback.frame(...args);
-            else if(pending) dirty=true;
-            else send();
+            invalidate();
         },
-        dispose(){worker?.terminate();}
+        dispose(){worker?.terminate();latest=null;}
     };
 }

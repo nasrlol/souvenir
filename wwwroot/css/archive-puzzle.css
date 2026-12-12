@@ -1,0 +1,176 @@
+.archive-game {
+    --ap-red: #e42127;
+    --ap-olive: #77732f;
+    --ap-tint: #eae7bf;
+    --ap-border: #b8b248;
+    box-sizing: border-box;
+    padding: 8px clamp(16px, 5vw, 26px) max(24px, env(safe-area-inset-bottom));
+    color: #231f20;
+    background: #fffdf2;
+    font: 400 16px/1.4 Inter, system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+.archive-game * { box-sizing: border-box }
+.archive-game small {
+    display: block;
+    font: 500 12px/1.4 Inter, system-ui, sans-serif;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--ap-olive);
+}
+.archive-game h1, .archive-game h2 {
+    margin: 5px 0;
+    font: 600 clamp(26px, 7.7vw, 32px)/1.14 Inter, system-ui, sans-serif;
+    letter-spacing: -.025em;
+    outline: none;
+}
+.archive-game p { margin: 12px 0; text-wrap: pretty }
+.archive-game button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px;
+    min-height: 46px;
+    margin: 0;
+    border-radius: 10px;
+    border: 1.5px solid var(--ap-olive);
+    background-color: #fffdf2;
+    color: #231f20;
+    font: 500 15px/1.2 Inter, system-ui, sans-serif;
+    touch-action: manipulation;
+    cursor: pointer;
+}
+.archive-game button:focus-visible { outline: 3px solid #231f20; outline-offset: 3px; z-index: 2 }
+.archive-game button:enabled:active { transform: translateY(1px) }
+.archive-game .primary, .archive-game .ticket button[aria-pressed=true] {
+    color: white;
+    background: var(--ap-red);
+    border-color: var(--ap-red);
+}
+.archive-game button:disabled {
+    color: #5e5a22;
+    background: var(--ap-tint);
+    border-color: transparent;
+    opacity: 1;
+    cursor: default;
+}
+.archive-game .ap-print, .archive-game .magnify, .archive-game .tiles {
+    display: block;
+    width: 100%;
+    border: 4px solid white;
+    box-shadow: 0 2px 6px #231f2026, 0 0 0 1px #231f2020;
+    border-radius: 4px;
+    margin: 14px 0;
+}
+.archive-game .ap-print { aspect-ratio: auto 3 / 2 }
+.archive-game .ticket {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px dashed var(--ap-border);
+    padding: 8px 0;
+}
+.archive-game .ticket strong { margin-right: auto; font-weight: 600 }
+.archive-game .ticket button { padding: 8px clamp(8px, 3vw, 14px); border-width: 2px; border-color: var(--ap-red); color: var(--ap-red) }
+.archive-game .tiles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    aspect-ratio: 864/556;
+    margin-bottom: 8px;
+    background: white;
+}
+.archive-game .tiles button {
+    border: 0;
+    padding: 0;
+    background-size: 300% 200%;
+    border-radius: 0;
+}
+.archive-game .tiles button[aria-pressed=true] {
+    position: relative;
+    z-index: 1;
+    box-shadow: inset 0 0 0 4px var(--ap-red), 0 4px 8px #231f2055;
+    transform: translateY(-4px);
+}
+.archive-game .ap-count { font-size: 14px; color: var(--ap-olive); text-align: center }
+.archive-game .ap-street { max-width: min(226px, 31dvh); margin-inline: auto }
+.archive-game .route-order {
+    display: grid;
+    align-content: center;
+    /* Keep all five station choices under the same fingertips as the route fills. */
+    min-height: 83px;
+    min-height: calc(3lh + 20px);
+    padding: 10px 12px;
+    color: #231f20;
+    background: var(--ap-tint);
+    border-radius: 8px;
+    font-size: 15px;
+}
+.archive-game .ap-next { font-weight: 700; color: #8c191c }
+.archive-game .choices, .archive-game .ap-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 13px 0 0;
+    gap: 8px;
+}
+.archive-game .choices button, .archive-game .ap-actions button { flex: 1 0 auto }
+.archive-game .choices button:disabled { text-decoration: line-through }
+.archive-game .ap-actions { padding-top: 12px; border-top: 1px dashed var(--ap-border) }
+.archive-game .ticket + .ap-actions { padding-top: 0; border-top: 0 }
+.archive-game .ap-actions button:last-child {
+    color: #8c191c;
+    background: transparent;
+    border-color: transparent;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+.archive-game .magnify { padding: 0; overflow: hidden; position: relative }
+.archive-game .magnify img { display: block; width: 100%; aspect-ratio: 1625/1082 }
+.archive-game .magnify.zoom img { transform: scale(4); transform-origin: 12% 72% }
+.archive-game .magnify span {
+    display: grid;
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    background: #231f20;
+    color: white;
+    font-size: 24px;
+    border-radius: 50%;
+}
+.archive-game .dial { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 12px 0 }
+.archive-game .dial button { width: 50px; height: 50px; border-radius: 50%; font-size: 24px; color: var(--ap-red); border: 2px solid currentColor }
+.archive-game .dial output {
+    text-align: center;
+    width: 54px;
+    border-radius: 6px;
+    background: #231f20;
+    color: white;
+    font: 600 32px/1.5 Inter, system-ui, sans-serif;
+}
+.archive-game .ap-feedback { text-align: center; font-weight: 500; color: #8c191c }
+.archive-game aside {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 14px 0 4px;
+    background: var(--ap-tint);
+    border-radius: 8px;
+    margin-top: 10px;
+}
+.archive-game aside img { width: 62px; align-self: flex-end }
+.archive-game .ap-reward h2 { font-size: 23px; color: #5e5a22 }
+@media (max-width: 360px), (max-height: 720px) {
+    .archive-game { padding-top: 4px; font-size: 15px }
+    .archive-game p, .archive-game .ap-print { margin-block: 9px }
+    .archive-game .choices button, .archive-game .ap-actions button { padding-inline: 9px }
+    .archive-game .ticket { padding: 5px 0 }
+}
+@media (prefers-reduced-motion:no-preference) {
+    .archive-game .ap-reward { animation: ap-arrive .3s ease-out }
+    .archive-game .magnify img, .archive-game .tiles button { transition: transform .18s ease-out }
+    @keyframes ap-arrive { from { opacity: 0; transform: translateY(10px) } }
+}

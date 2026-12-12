@@ -17,6 +17,10 @@ internal sealed class PuzzleJs(IJSRuntime js) : IAsyncDisposable
         _module ??= js.InvokeAsync<IJSObjectReference>("import", "./puzzles/puzzles.js").AsTask();
 #pragma warning restore BL0016
 
+    // Keep the URLs in a single JS argument. Passing a string[] straight to
+    // params object[] spreads it and the browser fetches one URL per character.
+    public ValueTask PreloadAsync(params string[] urls) => InvokeVoidAsync("preload", (object)urls);
+
     public async ValueTask<IJSObjectReference?> BindAsync(string identifier, params object?[] args)
     {
         try

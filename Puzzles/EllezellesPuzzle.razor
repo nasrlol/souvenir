@@ -16,13 +16,13 @@
     else
     {
         <div class="pz-prompt-row">
-            <ol class="pz-steps" aria-label="Clues">
+            <ol class="pz-steps" aria-label="@T("Clues", "Indices")">
                 @foreach (var target in _state.Targets.Where(t => t.Required))
                 {
                     var found = _state.Found.Contains(target.Id);
                     var current = !found && _state.NextRequired?.Id == target.Id;
                     <li class="@(found ? "is-found" : null) @(current ? "is-current" : null)">
-                        <span class="pz-visually-hidden">@PuzzleText.Ellezelles.TargetLabel(target.Id): @(found ? "found" : current ? "current clue" : "later")</span>
+                        <span class="pz-visually-hidden">@PuzzleText.Ellezelles.TargetLabel(target.Id): @(found ? T("found", "trouvé") : current ? T("current clue", "indice actuel") : T("later", "à venir"))</span>
                     </li>
                 }
             </ol>
@@ -91,7 +91,7 @@
     [Parameter] public EventCallback<PuzzleCompletedArgs> OnCompleted { get; set; }
     /// <summary>Raised once the reward has been presented: the host may now show its next action.</summary>
     [Parameter] public EventCallback OnReadyToContinue { get; set; }
-    [Parameter] public string? Eyebrow { get; set; } = "Stop 1 · Discover";
+    [Parameter] public string? Eyebrow { get; set; } = T("Stop 1 · Discover", "Arrêt 1 · Découvrir");
 
     private string? HintText => _state.NextRequired is { } goal && _hints.Level > 0
         ? PuzzleText.Ellezelles.Hint(goal.Id, Math.Min(_hints.Level, 2))
@@ -126,7 +126,6 @@
             return;
         }
         StartTicker(seconds => _phase == Phase.Searching && _hints.Advance(seconds));
-        _ = Js.InvokeVoidAsync("preload", PuzzleAssets.FlobecqCards.Values.Select(i => i.Src).ToArray());
     }
 
     private Task HandleTapAsync(SurfaceTap tap)
@@ -157,7 +156,11 @@
             : PuzzleText.Ellezelles.Observation(result.Target.Id);
         _observationKey++;
 
-        if (result.Target.Required && wasCurrentGoal) _hints.Reset();
+        if (result.Target.Required && wasCurrentGoal)
+        {
+            EndFlash();
+            _hints.Reset();
+        }
         _currentGoalId = _state.NextRequired?.Id;
 
         if (_state.IsComplete) await CompleteAsync();
@@ -181,6 +184,7 @@
     private async Task CompleteAsync()
     {
         _phase = Phase.Solved;
+        _ = Js.PreloadAsync(PuzzleAssets.OgyPanorama.Src);
         StateHasChanged();
 
         // Reported immediately: the reward presentation that follows is cosmetic,

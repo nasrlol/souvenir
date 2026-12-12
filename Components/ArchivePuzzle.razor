@@ -1,0 +1,323 @@
+@using souvenir.Puzzles.Logic
+<HeadContent>
+    <link rel="stylesheet" href="css/archive-puzzle.css" />
+</HeadContent>
+
+<section class="archive-game" aria-labelledby="archive-title">
+    <header>
+        <small>@T("Postcard hunt", "Chasse aux cartes") · @StationHere.Name</small>
+        <h1 id="archive-title" @ref="title" tabindex="-1">@StationHere.BonusTitle</h1>
+    </header>
+
+    @if (solved)
+    {
+        <div class="ap-reward">
+            <img class="ap-print" src="@Photo" alt="@Caption" />
+            <h2 @ref="reward" tabindex="-1">@T("Stamped in your album", "Cachet ajouté au carnet")</h2>
+            <p>@HistoryNotes.Facts[Stop]</p>
+            <div class="ap-actions">
+                @if (!string.IsNullOrEmpty(NextPlayer))
+                {
+                    <button @onclick="OnPass">@T("Pass to","Au tour de") <bdi>@NextPlayer</bdi> →</button>
+                }
+                <button class="primary" @onclick="OnClose">@T("Back to the train →", "Retour au train →")</button>
+                <button @onclick="Replay">@T("Replay", "Rejouer")</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        @switch (Stop)
+        {
+            case 0:
+                <p>@T("July 1885. Choose a line for each traveller, then punch both tickets.", "Juillet 1885. Choisissez une ligne pour chaque voyageur, puis poinçonnez les deux billets.")</p>
+                <img class="ap-print" src="@Photo" alt="@Caption" />
+                @for (int i = 0; i < Destinations.Length; i++)
+                {
+                    var n = i;
+                    <div class="ticket" role="group" aria-label="@T("Ticket to", "Billet pour") @Destinations[n]">
+                        <strong><small>@T("To", "Pour")</small>@Destinations[n]</strong>
+                        @foreach (int number in Lines)
+                        {
+                            <button aria-pressed="@(tickets[n] == number ? "true" : "false")"
+                                    @onclick="() => ChooseLine(n, number)">@T("Line", "Ligne") @number</button>
+                        }
+                    </div>
+                }
+                break;
+            case 1:
+                <p>@T("Tap two pieces to swap them. Line up the roofs and rails to mend the postcard.", "Touchez deux pièces pour les échanger. Alignez les toits et les rails pour reconstituer la carte postale.")</p>
+                <div class="tiles" role="group" aria-label="@T("Six postcard pieces", "Six morceaux de la carte postale")">
+                    @for (int i = 0; i < pieces.Length; i++)
+                    {
+                        var n = i;
+                        var tile = pieces[i];
+                        <button aria-label="@T("Piece", "Pièce") @(n + 1)" aria-description="@TileDetail(tile)"
+                                aria-pressed="@(selected == n ? "true" : "false")"
+                                style="background-image:url('@Photo');background-position:@(tile % 3 * 50)% @(tile / 3 * 100)%"
+                                @onclick="() => Swap(n)"></button>
+                    }
+                </div>
+                <div class="ap-count" role="status">@CorrectPieces @T("of 6 in place", "sur 6 à la bonne place")</div>
+                break;
+            case 2:
+                <p>@T("Restore the timetable of 6 October 1941. Tap the five stops in order from Ellezelles to Lessines.", "Complétez l’horaire du 6 octobre 1941. Touchez les cinq arrêts dans l’ordre, d’Ellezelles à Lessines.")</p>
+                <img class="ap-print ap-street" src="@Photo" alt="@Caption" />
+                <div class="route-order">
+                    <div>
+                        Ellezelles
+                        @for (int i = 0; i < routeIndex; i++)
+                        {
+                            <span> → @Stops[i]</span>
+                        }
+                        <span class="ap-next"> → ? </span> → Lessines
+                    </div>
+                </div>
+                <div class="choices" role="group" aria-label="@T($"Choose stop {routeIndex + 1} of 5", $"Choisissez l’arrêt {routeIndex + 1} sur 5")">
+                    @foreach (int n in DepartureBoard)
+                    {
+                        <button disabled="@(n < routeIndex)" @onclick="() => AddStop(n)">@Stops[n]</button>
+                    }
+                </div>
+                break;
+            case 3:
+                <p>@T("What number is on the brick hut at Baraque Marcel? Tap the card to zoom, then turn the dial.", "Quel numéro porte la maisonnette en briques de Baraque Marcel ? Touchez la carte pour l’agrandir, puis réglez le cadran.")</p>
+                <button class="magnify @(zoom ? "zoom" : "")" @onclick="() => zoom = !zoom"
+                        aria-label="@T("Magnify the crossing", "Agrandir le passage à niveau")" aria-pressed="@(zoom ? "true" : "false")">
+                    <img src="@Photo" alt="@Caption" />
+                    <span aria-hidden="true">@(zoom ? "−" : "+")</span>
+                </button>
+                <div class="dial">
+                    <button aria-label="@T("Decrease", "Diminuer")" @onclick="() => Turn(-1)">−</button>
+                    <output aria-label="@T("Hut number", "Numéro de la maisonnette")">@digit</output>
+                    <button aria-label="@T("Increase", "Augmenter")" @onclick="() => Turn(1)">+</button>
+                </div>
+                break;
+        }
+
+        <div class="ap-actions">
+            @if (Stop == 0)
+            {
+                <button class="primary" disabled="@(tickets[0] == 0 || tickets[1] == 0)" @onclick="Punch">@T("Punch tickets", "Poinçonner")</button>
+            }
+            else if (Stop == 3)
+            {
+                <button class="primary" @onclick="CheckNumber">@T("Check number", "Vérifier")</button>
+            }
+            else
+            {
+                <button @onclick="Replay">@T("Start over", "Recommencer")</button>
+            }
+            <button aria-controls="ap-clue" aria-expanded="@(hints.Level > 0 ? "true" : "false")" @onclick="AskGaston">@HintLabel</button>
+        </div>
+        <div role="status" id="ap-clue">
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <p class="ap-feedback">@message</p>
+            }
+            @if (hints.Level > 0)
+            {
+                <aside>
+                    <img src="gaston/pointing.png" alt="Gaston" />
+                    <p>@Clue</p>
+                </aside>
+                @if (Stop == 1 && hints.Level >= 2)
+                {
+                    <img class="ap-print" src="@Photo" alt="@Caption" />
+                }
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public string? NextPlayer { get; set; }
+    [Parameter] public EventCallback OnPass { get; set; }
+    [Parameter] public int Stop { get; set; }
+    [Parameter] public bool Completed { get; set; }
+    [Parameter] public EventCallback OnSolved { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private Station StationHere => Station.All[Stop];
+    private string Photo => $"trails/{StationHere.Slug}.jpg";
+
+    private string Caption => Stop switch
+    {
+        0 => T("Platforms at Ellezelles with tracks on either side", "Les quais d’Ellezelles entre les voies"),
+        1 => T("People in the station square at Flobecq", "Des passants sur la place de la gare à Flobecq"),
+        2 => T("Rue de la Station in Ogy", "Rue de la Station à Ogy"),
+        _ => T("A hut and gate at the tree-lined crossing at Baraque Marcel", "La maisonnette et la barrière du passage à niveau de Baraque Marcel, au bord d’une allée d’arbres")
+    };
+    private static readonly string[] Destinations = ["Flobecq", "Zottegem"];
+    private static readonly int[] Lines = [82, 87];
+    private string TileDetail(int tile) => tile switch
+    {
+        0 => T("Station roof and the start of the caption", "Toit de la gare et début de la légende"),
+        1 => T("End of the caption and open sky", "Fin de la légende et ciel dégagé"),
+        2 => T("Tall building with chimneys", "Grand bâtiment avec des cheminées"),
+        3 => T("People by the station fence", "Passants devant la clôture de la gare"),
+        4 => T("Tracks curving across the square", "Rails en courbe sur la place"),
+        _ => T("Doorways of the tall building", "Portes du grand bâtiment")
+    };
+    private static readonly int[] DepartureBoard = [3, 1, 4, 0, 2];
+    private static readonly string[] Stops = ["Rigaudrye", "Flobecq (Planche)", "Flobecq", "Ogy", "Ghoy"];
+    private string RouteClue => routeIndex switch
+    {
+        0 => T("Leave Ellezelles for the only stop starting with R.", "Après Ellezelles, cherchez le seul arrêt qui commence par R."),
+        1 => T("The two Flobecq stops go together. Pick the longer name first.", "Les deux arrêts de Flobecq se suivent. Choisissez d’abord le nom le plus long."),
+        2 => T("Now leave the word in brackets behind.", "Gardez le même nom, sans le mot entre parenthèses."),
+        3 => T("This stop is the one on your postcard.", "Cet arrêt est celui de votre carte postale."),
+        _ => T("The last stop before Lessines starts with G.", "Le dernier arrêt avant Lessines commence par G.")
+    };
+
+    private readonly CompletionGuard award = new();
+    private readonly HintLadder hints = new();
+    private readonly int[] tickets = new int[2];
+    private readonly int[] pieces = [1, 0, 5, 4, 3, 2];
+    private int selected = -1, routeIndex, digit;
+    private bool zoom, solved, focusHeading;
+    private ElementReference title, reward;
+    private string message = "";
+
+    private int CorrectPieces
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < pieces.Length; i++)
+                if (pieces[i] == i) count++;
+            return count;
+        }
+    }
+    private string HintLabel => hints.Level switch
+    {
+        0 => T("Ask Gaston", "Aide de Gaston"),
+        1 => T("Another clue", "Autre indice"),
+        2 => T("Tell me more", "En savoir plus"),
+        _ => T("Hide clue", "Masquer l’indice")
+    };
+
+    private string Clue => (Stop, hints.Level) switch
+    {
+        (0, 1) => T("The two travellers need different lines.", "Les deux voyageurs empruntent des lignes différentes."),
+        (0, 2) => T("The older route is the railway we’re following on this trip.", "La plus ancienne des deux lignes est celle de notre voyage."),
+        (0, _) => T("Put Flobecq on Line 87 and Zottegem on Line 82.", "Prenez la ligne 87 pour Flobecq et la ligne 82 pour Zottegem."),
+        (1, 1) => T("The caption begins above the station roof in the top left.", "La légende commence en haut à gauche, au-dessus du toit de la gare."),
+        (1, 2) => T("Compare your pieces with the whole postcard below.", "Comparez vos pièces avec la carte postale ci-dessous."),
+        (1, _) => SwapClue(),
+        (2, 1) => RouteClue,
+        (2, 2) => T($"The next stop is {Stops[routeIndex]}.", $"Le prochain arrêt est {Stops[routeIndex]}."),
+        (2, _) => string.Join(" → ", Stops),
+        (3, 1) => T("Try zooming in on the building to the left of the man.", "Agrandissez le bâtiment à gauche de l’homme."),
+        (3, 2) => T("Find a white digit on the bricks to the right of the little window.", "Cherchez un chiffre blanc sur les briques, à droite de la petite fenêtre."),
+        _ => T("I can see the number 2.", "Je distingue le chiffre 2.")
+    };
+
+    protected override void OnInitialized()
+    {
+        solved = Completed;
+        if (Completed) award.MarkAlreadyCompleted();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusHeading) return;
+        focusHeading = false;
+        await (solved ? reward : title).FocusAsync();
+    }
+
+    private void Replay()
+    {
+        solved = zoom = false;
+        focusHeading = true;
+        selected = -1;
+        routeIndex = digit = 0;
+        Array.Clear(tickets);
+        if (Stop == 1)
+        {
+            do { Random.Shared.Shuffle(pieces); } while (CorrectPieces > 2);
+        }
+        hints.Reset();
+        message = "";
+    }
+
+    private void AskGaston()
+    {
+        if (hints.CanRequest) hints.Request();
+        else hints.Reset();
+    }
+
+    private void ChooseLine(int n, int number)
+    {
+        tickets[n] = number;
+        message = "";
+    }
+
+    private async Task Punch()
+    {
+        if (tickets[0] == tickets[1]) message = T("Each traveller needs a different line.", "Chaque voyageur doit prendre une ligne différente.");
+        else if (tickets[0] != 87) message = T("The lines are the wrong way round. Can you switch them?", "Les lignes sont inversées. Pouvez-vous les échanger ?");
+        else await Solve();
+    }
+
+    private string SwapClue()
+    {
+        for (int n = 0; n < pieces.Length; n++)
+        {
+            if (n == pieces[n]) continue;
+            var other = Array.IndexOf(pieces, n) + 1;
+            return T($"Count from the top left, row by row. Swap pieces {n + 1} and {other}.",
+                $"Comptez ligne par ligne en partant du coin supérieur gauche. Échangez les pièces {n + 1} et {other}.");
+        }
+        return T("The picture is complete.", "La carte est reconstituée.");
+    }
+
+    private async Task Swap(int n)
+    {
+        if (selected < 0)
+        {
+            selected = n;
+            message = T($"Piece {n + 1} selected. Tap another to swap.", $"Pièce {n + 1} sélectionnée. Touchez-en une autre pour les échanger.");
+            return;
+        }
+        (pieces[n], pieces[selected]) = (pieces[selected], pieces[n]);
+        message = n == selected
+            ? T("Selection cleared.", "Sélection annulée.")
+            : T($"Swapped pieces {selected + 1} and {n + 1}.", $"Pièces {selected + 1} et {n + 1} échangées.");
+        selected = -1;
+        if (CorrectPieces == pieces.Length) await Solve();
+    }
+
+    private async Task AddStop(int n)
+    {
+        if (n != routeIndex)
+        {
+            message = T($"We’ll reach {Stops[n]} a little later. Try another stop.", $"Nous arriverons à {Stops[n]} un peu plus tard. Essayez un autre arrêt.");
+            return;
+        }
+        routeIndex++;
+        hints.Reset();
+        if (routeIndex == Stops.Length) await Solve();
+        else message = T($"All aboard at {Stops[n]}! {routeIndex} of {Stops.Length} stops restored.",
+            $"En voiture à {Stops[n]} ! Vous avez retrouvé {routeIndex} des {Stops.Length} arrêts.");
+    }
+
+    private void Turn(int change)
+    {
+        digit = (digit + change + 10) % 10;
+        message = "";
+    }
+
+    private async Task CheckNumber()
+    {
+        if (digit == 2) await Solve();
+        else message = T("Look again at the white paint on the wall of the hut.", "Regardez encore la peinture blanche sur le mur de la maisonnette.");
+    }
+
+    private async Task Solve()
+    {
+        solved = true;
+        focusHeading = true;
+        if (award.TryComplete()) await OnSolved.InvokeAsync();
+    }
+}

@@ -1,0 +1,289 @@
+@using souvenir.Puzzles.Content
+@inject IJSRuntime JS
+<HeadContent>
+    <link href="css/stamps.css" rel="stylesheet" />
+</HeadContent>
+
+<section class="stamp-book" role="dialog" aria-modal="true" aria-labelledby="book-title" @onkeydown="KeyDown">
+    <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+        <defs>
+            <path id="sb-top" d="M 18 60 A 42 42 0 0 1 102 60" />
+            <path id="sb-base" d="M 10 60 A 50 50 0 0 0 110 60" />
+        </defs>
+    </svg>
+    <header>
+        <button type="button" class="sb-back" @ref="backButton" @onclick="Back"
+                aria-label="@(selected == null && !indexOpen ? T("Close album","Fermer l’album") : T("Back to album","Retour à l’album"))">
+            <svg width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.5 1.5 2 9l7.5 7.5" />
+            </svg>
+        </button>
+        <h1 id="book-title">@T("Stamp book","Cachets")</h1>
+        <strong>@collected.Length / @Cards.Length</strong>
+    </header>
+    @if (selected is { } card)
+    {
+        <div class="sb-focus" aria-live="polite" @ontouchstart="StartSwipe" @ontouchend="EndSwipe">
+            <h2>@card.Place.Name</h2>
+            <p>@card.Caption</p>
+            <figure @key="card.Id">
+                <img src="@card.Image" alt="@card.Place.Name · @card.Caption" />
+                <figcaption>
+                    <div><span>Carte postale</span><b>№ @card.Number</b><em>@card.Title</em></div>
+                    @Seal(card)
+                </figcaption>
+            </figure>
+            <nav aria-label="@T("Collected postcards","Cartes postales obtenues")">
+                @if (collected.Length > 1)
+                {
+                    <button type="button" aria-label="@T("Previous postcard","Carte précédente")" @onclick="() => Step(-1)">←</button>
+                }
+                <button type="button" @onclick="Back">@T("Back to album","Retour à l’album")</button>
+                @if (collected.Length > 1)
+                {
+                    <button type="button" aria-label="@T("Next postcard","Carte suivante")" @onclick="() => Step(1)">→</button>
+                }
+            </nav>
+        </div>
+    }
+    else
+    {
+        <div class="sb-case">
+            <div class="sb-leaves @(previous > page ? "sb-reverse" : null)" @ontouchstart="StartSwipe" @ontouchend="EndSwipe">
+                @for (int p = 0; p < Chapters.Length; p++)
+                {
+                    var current = p == page && !indexOpen;
+                    <div class="sb-page @(current ? "sb-present" : p==previous && !indexOpen ? "sb-leaving" : null)" inert="@(!current)">
+                        <div class="sb-topline"><bdi>@owner</bdi> · Ligne 87</div>
+                        <h2>@Chapters[p]</h2>
+                        @for (int slot = 0; slot < 2; slot++)
+                        {
+                            var entry = Cards[2*p + slot];
+                            var unlocked = collected.Contains(entry);
+                            var state = unlocked ? T("stamped","cachet obtenu") : T("not yet collected","cachet à obtenir");
+                            <button type="button" class="sb-item @entry.Ink" disabled="@(!unlocked)" @onclick="() => Open(entry)"
+                                    aria-label="@($"{entry.Place.Name}, {entry.Title}, {state}")">
+                                <span class="sb-mount">
+                                    <span class="sb-postage">
+                                        <span class="sb-engraving">
+                                            <span class="sb-denom"><i>№ @entry.Number</i> Belgique <i>87</i></span>
+                                            @if (unlocked)
+                                            {
+                                                <img alt="" decoding="async" loading="lazy" src="@entry.Image" />
+                                            }
+                                            else
+                                            {
+                                                <svg class="sb-sketch" viewBox="25 25 70 70" aria-hidden="true">@Motif(entry)</svg>
+                                            }
+                                            <span class="sb-town">@entry.Place.Name</span>
+                                        </span>
+                                    </span>
+                                    @if (unlocked)
+                                    {
+                                        <span class="sb-cancel">@Seal(entry)</span>
+                                    }
+                                </span>
+                                <span class="sb-label">@entry.Title</span>
+                                <span class="sb-note">@(unlocked ? T("View postcard","Voir la carte postale") : T("Solve to collect","Énigme à résoudre"))</span>
+                            </button>
+                        }
+                        <div class="sb-folio" aria-hidden="true">@((p + 1).ToString("00"))</div>
+                    </div>
+                }
+                @if (indexOpen)
+                {
+                    <div class="sb-page sb-present sb-index">
+                        <div class="sb-topline"><bdi>@owner</bdi> · Ligne 87</div>
+                        <h2>Index</h2>
+                        @for (int p = 0; p < Chapters.Length; p++)
+                        {
+                            var target=p;
+                            <button type="button" @onclick="() => GoTo(target)">
+                                <span><b>@Chapters[p]</b>@PageCount(target) / 2</span>
+                                @for (int slot = 0; slot < 2; slot++)
+                                {
+                                    var entry = Cards[2*p + slot];
+                                    <span class="sb-proof @(collected.Contains(entry) ? "sb-inked" : null)">@Seal(entry)</span>
+                                }
+                            </button>
+                        }
+                        <p>@T("Choose a page. Each puzzle earns a stamp you can open to see the postcard.","Choisissez une page. Chaque énigme résolue vous donne un cachet. Touchez-le pour voir la carte postale.")</p>
+                    </div>
+                }
+            </div>
+            <span class="sb-ribbon" aria-hidden="true"></span>
+        </div>
+        <nav class="sb-turn" aria-label="@T("Book pages","Pages de l’album")">
+            <button type="button" disabled="@(indexOpen || page==0)" aria-label="@T("Previous page","Page précédente")" @onclick="() => Step(-1)">←</button>
+            <button type="button" aria-label="@(indexOpen ? T("Return to page","Retour à la page") : T("Open index","Ouvrir l’index"))" @onclick="ToggleIndex">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg>
+                @(indexOpen ? T("Return","Retour") : "Index")
+            </button>
+            <span aria-live="polite">@(indexOpen ? "Index" : T($"Page {page+1} of {Chapters.Length}", $"Page {page+1} sur {Chapters.Length}"))</span>
+            <button type="button" disabled="@(indexOpen || page==Chapters.Length-1)" aria-label="@T("Next page","Page suivante")" @onclick="() => Step(1)">→</button>
+        </nav>
+    }
+</section>
+
+@code {
+    [Parameter] public string[] Earned { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private record Postcard(string Id, string Number, Station Place, string Title, string Caption, string Image, string Ink, string Mark);
+    private static Postcard Fragment(int stop, string number, string title, string ink, string mark)
+    {
+        var place = Station.All[stop];
+        return new(PuzzleIds.FragmentsInOrder[stop], number, place, title, place.Caption, place.Card, ink, mark);
+    }
+
+    private static Postcard Bonus(int stop, string number, string caption, string ink, string mark)
+    {
+        var place = Station.All[stop];
+        return new(place.BonusId, number, place, place.BonusTitle, caption, $"trails/{place.Slug}.jpg", ink, mark);
+    }
+
+    private readonly Postcard[] Cards = [
+        Fragment(0, "01", T("The 1906 postcard","La carte de 1906"), "rust", "station"),
+        Bonus(0, "02", T("The station platform","Le quai de la gare"), "green", "rails"),
+        Fragment(1, "03", T("Station details","Détails de la gare"), "navy", "train"),
+        Bonus(1, "04", "Place de la Gare", "rust", "station"),
+        Fragment(2, "05", T("Everyone off!","Tout le monde descend !"), "green", "train"),
+        Bonus(2, "06", "Rue de la Station", "navy", "clock"),
+        new(PuzzleIds.FinalePuzzle, "07", Station.All[2], T("The torn postcard","La carte déchirée"), "Vue du chemin de fer", PuzzleAssets.OgyPanorama.Src, "rust", "rails"),
+        Bonus(3, "08", Station.All[3].Caption, "green", "rails")
+    ];
+    private Postcard[] collected = [];
+    private record Player(string Name);
+    private string owner = "Belgique";
+    private Postcard? selected;
+    private ElementReference backButton;
+    private bool focusBack;
+
+    protected override void OnParametersSet()
+    {
+        collected = Cards.Where(c => Earned.Contains(c.Id) &&
+            (c.Id != PuzzleIds.FinalePuzzle || PuzzleIds.FragmentsInOrder.All(id => Earned.Contains(id)))).ToArray();
+        if (selected != null && !collected.Contains(selected)) selected = null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender && !focusBack) return;
+        focusBack = false;
+        await backButton.FocusAsync();
+        if (firstRender)
+        {
+            try
+            {
+                await using var family = await JS.InvokeAsync<IJSObjectReference>("import", "./js/family.js");
+                owner = (await family.InvokeAsync<Player>("board")).Name;
+                StateHasChanged();
+            }
+            catch (JSException) { /* A missing nickname should not hide the cards. */ }
+        }
+    }
+
+    private void Open(Postcard card)
+    {
+        if (!collected.Contains(card)) return;
+        selected = card;
+        focusBack = true;
+    }
+
+    private readonly string[] Chapters = [Station.All[0].Name, Station.All[1].Name, Station.All[2].Name, T("Ogy to Lessines","D’Ogy à Lessines")];
+    private int page, previous = -1;
+    private bool indexOpen;
+    private TouchPoint? start;
+
+    private int PageCount(int p) => (collected.Contains(Cards[2*p]) ? 1 : 0) +
+                                    (collected.Contains(Cards[2*p+1]) ? 1 : 0);
+
+    private void StartSwipe(TouchEventArgs args) => start = args.Touches.Length == 1 ? args.Touches[0] : null;
+    private void EndSwipe(TouchEventArgs args)
+    {
+        if (start == null || args.ChangedTouches.Length != 1) return;
+        var end = args.ChangedTouches[0];
+        var delta = end.ClientX - start.ClientX;
+        if (Math.Abs(delta) > 48 && Math.Abs(delta) > 1.5 * Math.Abs(end.ClientY - start.ClientY))
+            Step(delta < 0 ? 1 : -1);
+        start = null;
+    }
+
+    private void GoTo(int target)
+    {
+        if (target < 0 || target >= Chapters.Length) return;
+        previous = indexOpen ? -1 : page;
+        page = target;
+        // The current page or the button used to turn it may become inert.
+        if (indexOpen || page == 0 || page == Chapters.Length - 1) focusBack = true;
+        indexOpen = false;
+    }
+
+    private void ToggleIndex()
+    {
+        previous = -1;
+        indexOpen = !indexOpen;
+        if (indexOpen) focusBack = true;
+    }
+
+    private void Step(int step)
+    {
+        if (indexOpen) return;
+        if (selected == null)
+        {
+            GoTo(page + step);
+            return;
+        }
+        if (collected.Length < 2) return;
+        var index = Array.IndexOf(collected, selected);
+        selected = collected[(index + step + collected.Length) % collected.Length];
+        page = Array.IndexOf(Cards, selected) / 2;
+    }
+
+    private async Task KeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") await Back();
+        else if (args.Key is "ArrowLeft" or "ArrowRight")
+        {
+            Step(args.Key == "ArrowLeft" ? -1 : 1);
+            if (selected == null && !indexOpen) focusBack = true;
+        }
+    }
+
+    private async Task Back()
+    {
+        if (indexOpen) { ToggleIndex(); focusBack = true; }
+        else if (selected == null) await OnClose.InvokeAsync();
+        else { selected = null; previous = -1; focusBack = true; }
+    }
+
+    private static RenderFragment Seal(Postcard card) => @<svg class="sb-seal" viewBox="0 0 120 120" aria-hidden="true">
+        <image href="stamps/cancel.svg" x="2" y="2" width="116" height="116" />
+        <g fill="currentColor" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700">
+            <text font-size="9" letter-spacing=".7"><textPath href="#sb-top" startOffset="50%">LES LIGNES DU SOUVENIR</textPath></text>
+            <text font-size="11" letter-spacing="1"><textPath href="#sb-base" startOffset="50%">@card.Place.Name</textPath></text>
+        </g>
+        @Motif(card)
+    </svg>;
+
+    private static RenderFragment Motif(Postcard card) => @<g fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+            @switch (card.Mark)
+            {
+                case "station":
+                    <path d="M34 79H86M40 79V54H49M71 54H80V79M46 52L60 39L74 52M50 49V79M70 49V79M56 79V64H64V79M45 62V69M75 62V69"/>
+                    <circle cx="60" cy="53" r="3.4"/>
+                    break;
+                case "clock":
+                    <circle cx="60" cy="60" r="22"/>
+                    <path d="M60 42V45M60 75V78M42 60H45M75 60H78M60 48V60L70 67"/>
+                    break;
+                case "train":
+                    <path d="M35 69H84L79 59H58V46H39V69M36 46H61M45 52H52V60H45ZM69 58V50H76V58M67 50H78"/>
+                    <circle cx="46" cy="74" r="5"/><circle cx="60" cy="74" r="5"/><circle cx="74" cy="74" r="5"/>
+                    break;
+                default:
+                    <path d="M40 78L57 41M80 78L63 41M49 47H71M45 55H75M40 64H80M35 74H85"/>
+                    break;
+            }
+        </g>;
+}

@@ -8,40 +8,45 @@
 @if (HasPostcard)
 {
     var station = Station.All[Stop];
-    <dialog class="shutter" @ref="viewer" aria-labelledby="shutter-name" @oncancel="Close" @oncancel:preventDefault>
+    <dialog class="shutter" @ref="viewer" aria-labelledby="shutter-name">
         <header>
-            <div>
-                <span>Line 87 · Time shutter</span>
-                <h2 id="shutter-name">@station.Name</h2>
-            </div>
-            <button type="button" aria-label="Close time shutter" @onclick="Close">
-                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3 15 15M3 15 15 3" /></svg>
+            <button type="button" aria-label="@T("Close time shutter", "Fermer le volet du temps")" @onclick="Close">
+                <svg aria-hidden="true" width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.5 2 9l7.5 7.5" /></svg>
             </button>
+            <h2 id="shutter-name">@T(station.Name, station.Slug is "ellezelles" or "ogy" ? $"Gare d’{station.Name}" : $"Gare de {station.Name}")</h2>
+            <p>@T("Then & now", "Hier & aujourd’hui")</p>
         </header>
         <div class="sh-frame">
-            <video muted autoplay playsinline disablepictureinpicture aria-label="Present-day view"></video>
-            <div class="sh-past"><img src="puzzles/img/@station.ShutterFile" alt="@station.ShutterCaption" draggable="false" /></div>
-            <div class="sh-tags" hidden><span>Postcard</span><span class="sh-now">Live</span></div>
+            <video muted autoplay playsinline disablepictureinpicture aria-label="@T("Present-day view", "Vue actuelle")"></video>
+            <div class="sh-past" role="group" aria-label="@T("Move the postcard with the arrow keys", "Déplacez la carte avec les touches fléchées")">
+                <img src="puzzles/img/@station.ShutterFile" alt="@station.ShutterCaption" draggable="false" />
+            </div>
+            <div class="sh-tags" hidden><span class="sh-now">@T("Live", "En direct")</span><span class="sh-then">@T("Postcard", "Carte postale")</span></div>
             <div class="sh-split" hidden>
-                <input type="range" min="0" max="100" value="50" aria-label="Reveal postcard" aria-describedby="sh-guide" />
+                <input type="range" dir="rtl" min="0" max="100" value="50" aria-label="@T("Reveal postcard", "Révéler la carte postale")" aria-describedby="sh-guide" />
                 <i aria-hidden="true"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4 2 10 8 16 M18 4 24 10 18 16"/></svg></i>
             </div>
-            <div class="sh-direction" hidden></div>
+            <div class="sh-direction" id="sh-direction" hidden></div>
         </div>
         <footer>
-            <div class="sh-message" role="status" id="sh-guide">@station.ShutterCaption · Open your camera to slide between then and now.</div>
+            <p class="sh-caption">@station.ShutterCaption</p>
+            <div class="sh-message" role="status" id="sh-guide">@T("Open the camera or choose a photo to compare this postcard with today’s view.", "Ouvrez la caméra ou choisissez une photo pour comparer la carte à la vue actuelle.")</div>
             <div class="sh-align">
-                <label>Zoom <input type="range" min="100" max="350" value="100" step="5" aria-label="Postcard zoom" /></label>
-                <button type="button" class="sh-reset">Reset</button>
+                <label>Zoom <input type="range" min="100" max="350" value="100" step="5" aria-label="@T("Postcard zoom", "Zoom sur la carte postale")" /></label>
+                <button type="button" class="sh-reset">@T("Reset", "Recentrer")</button>
             </div>
             <div class="sh-actions">
-                <button type="button" class="sh-camera" autofocus>Open camera</button>
-                <button type="button" class="sh-freeze" hidden>Freeze</button>
-                <button type="button" class="sh-choose" hidden>Use photo</button>
+                <button type="button" class="sh-camera" autofocus>@T("Open camera", "Caméra")</button>
+                <button type="button" class="sh-freeze" hidden>@T("Freeze", "Figer")</button>
+                <button type="button" class="sh-choose">@T("Use photo", "Mes photos")</button>
                 <input type="file" class="sh-file" accept="image/*" hidden />
-                <button type="button" class="sh-gps" aria-pressed="false">Find station</button>
+                <button type="button" class="sh-gps" aria-pressed="false" aria-describedby="sh-direction">@T("Find station", "Situer la gare")</button>
             </div>
-            <p>Images and location stay on this device. GPS points to the station area. Match the view by eye from a safe spot.</p>
+            <p class="sh-privacy">@T("GPS points to the station area. Line up the view by eye from a safe spot. Your photos and location stay on this device.", "Le GPS indique les environs de la gare. Cadrez la vue à l’œil depuis un endroit sûr. Vos photos et votre position restent sur cet appareil.")</p>
+            @if (OnHistory.HasDelegate)
+            {
+                <button class="sh-history" @onclick="OnHistory">@T("Street photos and 3D station", "Vues de rue et gare 3D") →</button>
+            }
         </footer>
     </dialog>
 }
@@ -49,6 +54,7 @@
 @code {
     [Parameter] public int Stop { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnHistory { get; set; }
 
     private bool HasPostcard => Stop >= 0 && Stop < Station.All.Length && Station.All[Stop].ShutterFile != null;
     private ElementReference viewer;

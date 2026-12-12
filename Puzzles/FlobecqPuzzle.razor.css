@@ -1,8 +1,12 @@
+.pz-clue-panel {
+    margin-bottom: 14px;
+}
+
 .pz-clue {
     display: flex;
     align-items: center;
     gap: clamp(14px, 3vw, 24px);
-    margin-bottom: clamp(14px, 3vw, 22px);
+    margin-bottom: 10px;
 }
 
 .pz-lens {
@@ -66,23 +70,31 @@
     padding: 6px;
 }
 
-@media (min-width: 900px) {
+@container (min-width: 900px) {
     .pz-table { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Small phones: bigger postcards to inspect, with the magnifier kept in view. */
-@media (max-width: 560px) {
-    .pz-clue {
-        position: sticky;
-        top: 0;
+@container (max-width: 560px) {
+    .pz-clue-panel {
         z-index: 5;
         margin: 0 -6px 12px;
-        padding: 8px 6px;
+        padding: 10px 6px 8px;
         background: var(--pz-paper);
         box-shadow: 0 8px 10px -8px rgba(42, 33, 25, 0.25);
     }
-    .pz-lens { width: 96px; }
+    .pz-clue-panel ::deep .pz-hint-button { padding: .5em .8em; }
+    .pz-clue-panel ::deep .pz-hint-actions { gap: 4px; }
+    .pz-clue-panel ::deep .pz-hintbar { gap: 4px; font-size: .92rem; }
+    .pz-lens { width: 84px; }
     .pz-table { grid-template-columns: 1fr; gap: 18px; padding: 4px 14px; }
+}
+
+@media (min-height: 500px) {
+    @container (max-width: 560px) {
+        .pz-clue-panel { position: sticky; top: 0; }
+        .pz-card { scroll-margin-block-start: 14rem; }
+    }
 }
 
 .pz-card {
@@ -163,9 +175,6 @@
     100% { box-shadow: var(--pz-shadow-soft); }
 }
 
-.pz-flobecq ::deep .pz-feedback-compact,
-.pz-feedback-compact { min-height: 1.6em; margin: 6px 0 0; }
-
 .pz-card.is-explored {
     cursor: default;
     filter: saturate(0.5);
@@ -214,5 +223,5 @@
 
 @media (prefers-reduced-motion: reduce) {
     .pz-card, .pz-card.is-wrong, .pz-stamp, .pz-lens-img, .pz-clue-line { animation: none; transition: none; }
-    .pz-card.is-hinted { animation: pz-card-hint 2600ms steps(1) forwards; }
+    .pz-card.is-hinted { box-shadow: 0 0 0 4px var(--pz-accent), var(--pz-shadow-soft); }
 }

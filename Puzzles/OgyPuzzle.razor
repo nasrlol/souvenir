@@ -21,7 +21,7 @@
         var here = _track.PointAt(_track.Progress);
         var end = _track.Path[^1];
         <div class="pz-ogy-stage @(_phase == Phase.Revealing ? "is-revealed" : null) @(_dragging ? "is-dragging" : null)"
-             style="aspect-ratio:@image.AspectCss;max-width:@MaxWidthCss(image)"
+             style="aspect-ratio:@image.AspectCss;max-width:@MaxWidthCss(image, tracking: true)"
              @ref="_stage"
              role="img" aria-label="@PuzzleText.Ogy.Alt">
             @if (_imageFailed)
@@ -60,7 +60,8 @@
                         data-action="hold"
                         @onpointerdown="StartHold" @onpointerdown:preventDefault="true"
                         @onpointerup="StopHold" @onpointerleave="StopHold" @onpointercancel="StopHold"
-                        @onkeydown="HandleHoldKeyDown" @onkeyup="HandleHoldKeyUp"
+                        @onkeydown="HandleHoldKeyDown" @onkeyup="HandleHoldKeyUp" @onblur="CancelHold"
+                        @onclick="HandleHoldClick"
                         @oncontextmenu:preventDefault="true">
                     @PuzzleText.Ogy.HoldToArrive
                 </button>
@@ -127,6 +128,7 @@
     private int _observationKey;
     private bool _dragging;
     private bool _holding;
+    private bool _keyActivation;
     private bool _imageFailed;
     private bool _bound;
     private bool _restored;
@@ -136,7 +138,7 @@
     [Parameter] public IReadOnlySet<string>? CollectedFragmentIds { get; set; }
     [Parameter] public EventCallback<PuzzleCompletedArgs> OnCompleted { get; set; }
     [Parameter] public EventCallback OnReadyToContinue { get; set; }
-    [Parameter] public string? Eyebrow { get; set; } = "Stop 3 · Remember";
+    [Parameter] public string? Eyebrow { get; set; } = T("Stop 3 · Remember", "Arrêt 3 · Se souvenir");
 
     private string? Instruction => _phase switch
     {
@@ -148,7 +150,7 @@
     private string? TrackHintText => _hints.Level > 0 ? PuzzleText.Ogy.TrackHint(Math.Min(_hints.Level, 2)) : null;
     private string? ObserveHintText => _hints.Level > 0 ? PuzzleText.Ogy.ObserveHint(Math.Min(_hints.Level, 2)) : null;
 
-    private string GuidePoints => string.Join(' ', _track.Path.Select(p =>
+    private static readonly string GuidePoints = string.Join(' ', PuzzleAssets.OgyTrackPath.Select(p =>
         string.Create(CultureInfo.InvariantCulture, $"{p.X * 100:0.##},{p.Y * 100:0.##}")));
 
     protected override void OnInitialized()
@@ -179,7 +181,6 @@
         if (firstRender && _phase == Phase.Tracking)
         {
             StartTicker(seconds => _phase is Phase.Tracking or Phase.Observing && _hints.Advance(seconds));
-            _ = Js.InvokeVoidAsync("preload", new[] { PuzzleAssets.OgyPanorama.Src });
         }
         if (!_bound && _phase == Phase.Tracking && !_imageFailed)
         {
@@ -244,8 +245,27 @@
 
     private void StopHold() => _holding = false;
 
-    private Task HandleHoldKeyDown(KeyboardEventArgs e) =>
-        e.Key is "Enter" or " " && !e.Repeat ? StartHold() : Task.CompletedTask;
+    private Task HandleHoldKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key is not ("Enter" or " ") || e.Repeat) return Task.CompletedTask;
+        _keyActivation = true;
+        return StartHold();
+    }
+
+    private void CancelHold()
+    {
+        _keyActivation = false;
+        StopHold();
+    }
+
+    private Task HandleHoldClick(MouseEventArgs e)
+    {
+        // Assistive devices can send activation without a pointer or keyboard sequence.
+        // Keyboard-generated clicks also have detail zero, including Space on release.
+        bool activate = e.Detail == 0 && !_keyActivation;
+        _keyActivation = false;
+        return activate ? StartHold() : Task.CompletedTask;
+    }
 
     private void HandleHoldKeyUp(KeyboardEventArgs e)
     {
@@ -270,6 +290,7 @@
     {
         if (_phase != Phase.Tracking) return;
         _phase = Phase.Revealing;
+        EndFlash();
         _dragging = false;
         _holding = false;
         if (_hints.AnyHintUsed) _assisted = true;
@@ -325,6 +346,7 @@
     private async Task CompleteAsync()
     {
         _phase = Phase.Solved;
+        _ = Js.PreloadAsync(PuzzleAssets.OgyPanorama.Src);
         StateHasChanged();
 
         if (_guard.TryComplete())
@@ -352,8 +374,14 @@
     private static string PointCss(NormPoint p) => string.Create(CultureInfo.InvariantCulture,
         $"left:{p.X * 100:0.##}%;top:{p.Y * 100:0.##}%;");
 
-    private static string MaxWidthCss(PuzzleImage image) => string.Create(CultureInfo.InvariantCulture,
-        $"min(100%, calc(66vh * {image.Aspect:0.###}))");
+    // Reserve room for the hold button. The observation round can use the
+    // whole photo area so players can make out the people on the platform.
+    private static string MaxWidthCss(PuzzleImage image, bool tracking = false)
+    {
+        var height = tracking ? "clamp(250px, 100svh - 21rem, 66svh)" : "66svh";
+        return string.Create(CultureInfo.InvariantCulture,
+            $"min(100%, calc({height} * {image.Aspect:0.###}))");
+    }
 
     protected override async ValueTask OnDisposingAsync()
     {

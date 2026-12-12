@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>souvenir</RootNamespace>
+    <AssemblyName>souvenir</AssemblyName>
+    <PackageId>souvenir</PackageId>
+    <UseMaui>true</UseMaui>
+    <MauiVersion Condition="'$(MauiVersion)' == ''">11.0.0</MauiVersion>
+    <SingleProject>true</SingleProject>
+    <CompressionEnabled>false</CompressionEnabled>
+    <EnableDefaultCssItems>false</EnableDefaultCssItems>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationTitle>Les lignes du souvenir</ApplicationTitle>
+    <ApplicationId>be.souvenir.ligne87</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <RazorComponent Include="..\App.razor;..\_Imports.razor" Link="%(Filename)%(Extension)" />
+    <RazorComponent Include="..\Pages\**\*.razor" Link="Pages\%(RecursiveDir)%(Filename)%(Extension)" />
+    <RazorComponent Include="..\Layout\**\*.razor" Link="Layout\%(RecursiveDir)%(Filename)%(Extension)" />
+    <RazorComponent Include="..\Components\**\*.razor" Link="Components\%(RecursiveDir)%(Filename)%(Extension)" />
+    <RazorComponent Include="..\Puzzles\**\*.razor" Link="Puzzles\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="..\Pages\**\*.razor.css;..\Components\**\*.razor.css;..\Puzzles\**\*.razor.css" />
+    <Compile Include="../Services/**/*.cs;../Components/**/*.cs;../Puzzles/**/*.cs;../Pages/**/*.cs" />
+    <MauiAsset Include="../wwwroot/**/*" Exclude="../wwwroot/index.html"
+               LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <MauiIcon Include="icon.svg" Color="#FFFDF2" ForegroundFile="splash.svg" ForegroundScale="0.62" />
+    <MauiSplashScreen Include="splash.svg" Color="#FFFDF2" BaseSize="128,128" />
+  </ItemGroup>
+
+</Project>

@@ -109,7 +109,7 @@ export function rememberRect(el) {
 export function animateFromRemembered(el) {
     const from = rememberedRect;
     rememberedRect = null;
-    if (!el || !from || !el.animate) return;
+    if (!el || !from || !el.animate || prefersReducedMotion()) return;
     const to = el.getBoundingClientRect();
     if (!to.width || !to.height) return;
     const dx = from.left - to.left;

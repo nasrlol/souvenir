@@ -3,112 +3,142 @@
 </HeadContent>
 
 <section class="sheet cinema" aria-labelledby="film-title">
-    <button class="back" type="button" @onclick="OnClose">← Back</button>
-    <small>Animated postcards · @Station.All[Stop].Name</small>
-    <h1 id="film-title" aria-live="polite">@selected.Title</h1>
-    <figure>
-        <div class="film-frame">
-            @if (showCard && selected.Card != null)
-            {
-                <img src="@selected.Card" alt="@selected.Description" />
-            }
-            else
-            {
-                <video @key="selected.File" controls muted autoplay playsinline preload="metadata"
-                       aria-label="@selected.Title" aria-describedby="film-description" poster="@selected.Card">
-                    <source src="trails/@(selected.File).mp4" type='video/mp4; codecs="avc1.64001f"' />
-                    <source src="films/@(selected.File).webm" type="video/webm" @onerror="PlaybackFailed" />
-                </video>
-            }
-        </div>
-        @if (selected.Card != null)
-        {
-            <div class="film-switch" role="group" aria-label="Compare views">
+    <header class="film-header">
+        <button type="button" class="film-close" aria-label="@T("← Back", "← Retour")" @onclick="OnClose">
+            <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                <path d="M2 2l12 12M14 2L2 14" />
+            </svg>
+        </button>
+        <h1 id="film-title" @ref="heading" tabindex="-1">@(selected?.Title ?? Station.All[Stop].Name)</h1>
+        <span>@T("Line 87", "Ligne 87") · @(selected is null || showCard ? T("Postcard", "Carte postale") : T("Reconstruction", "Reconstitution"))</span>
+    </header>
+    @if (selected is { } film)
+    {
+        <figure>
+            <div class="film-frame">
+                @if (showCard)
+                {
+                    <img src="@film.Card" alt="@film.CardDescription" />
+                }
+                else
+                {
+                    <video @key="playbackId" controls muted autoplay playsinline preload="metadata" width="1280" height="720" @onerror="PlaybackFailed"
+                           aria-label="@film.Title" aria-describedby="film-description" poster="@film.Card">
+                        <source src="films/@(film.File).mp4" type='video/mp4; codecs="avc1.64001f, mp4a.40.2"' />
+                        <source src="films/@(film.File).webm" type="video/webm" @onerror="PlaybackFailed" />
+                    </video>
+                }
+            </div>
+            <div class="film-switch" role="group" aria-label="@T("Compare views", "Comparer les vues")">
                 <button type="button" aria-pressed="@(!showCard ? "true" : "false")" @onclick="ShowFilm">
                     <RailIcon Name="film"/> Film
                 </button>
                 <button type="button" aria-pressed="@(showCard ? "true" : "false")" @onclick="() => showCard=true">
-                    Postcard
+                    <RailIcon Name="stamp"/> @T("Postcard", "Carte postale")
                 </button>
             </div>
-        }
-        @if (failed)
-        {
-            <p role="status">Playback unavailable. <a href="trails/@(selected.File).mp4" download>Save the MP4</a></p>
-        }
-        <figcaption id="film-description">@selected.Description</figcaption>
-    </figure>
-
-    @if (Films[Stop].Length > 1)
-    {
-        <div class="film-list" role="group" aria-label="Films at @Station.All[Stop].Name">
-            @foreach (var clip in Films[Stop])
+            @if (failed)
             {
-                <button class="clip" type="button" aria-pressed="@(clip == selected ? "true" : "false")"
-                        @onclick="() => Select(clip)">
-                    <img src="@clip.Card" alt="" loading="lazy" decoding="async" />
-                    <span>@clip.Title</span>
-                    <time datetime="PT@(clip.Seconds)S">@clip.Seconds s</time>
-                </button>
+                <p role="status">@T("Playback unavailable.", "Lecture impossible.") <a href="films/@(film.File).mp4" download>@T("Save the MP4", "Télécharger le MP4")</a></p>
             }
-        </div>
+            <figcaption id="film-description" aria-live="polite">@(showCard ? film.CardDescription : film.Description)</figcaption>
+        </figure>
     }
-    <p class="film-note">These reconstructions are based on historic postcards. The movement, colours and sound effects are imagined.</p>
-    @if (Stop == 3)
+    else
     {
-        <p class="film-note">This view is based on a
-            <a href="https://www.garesbelges.be/lessines_carrieres.htm" target="_blank" rel="noopener">Lessines-Carrières postcard</a>.
-            That station was beyond Lessines, away from the trail endpoint.
-        </p>
+        var site = Station.All[Stop];
+        <figure>
+            <div class="film-frame"><img src="@site.Card" alt="@site.Caption" /></div>
+            <figcaption>@site.Caption</figcaption>
+        </figure>
+        <p class="film-note">@T($"We have a postcard for {site.Name}. No film in this collection is confirmed to show this stop.", "Voici la carte postale de cette étape. Aucun des films de la collection ne montre ce lieu avec certitude.")</p>
     }
+
+    <h2 id="film-library-title">@T("All films", "Tous les films")</h2>
+    <div class="film-list" role="group" aria-labelledby="film-library-title">
+        @foreach (var clip in Films)
+        {
+            <button class="clip" type="button" aria-pressed="@(clip == selected ? "true" : "false")"
+                    @onclick="() => Play(clip)">
+                <img src="@clip.Card" alt="" loading="lazy" decoding="async" />
+                <span>@clip.Title</span>
+                <time datetime="PT@(clip.Seconds)S">0:@clip.Seconds</time>
+                <svg class="film-play" width="30" height="30" aria-hidden="true" viewBox="0 0 88 88" fill="none">
+                    <circle cx="44" cy="44" r="41" stroke="currentColor" stroke-width="5" stroke-dasharray="150 20 55 33" stroke-linecap="round" />
+                    <path d="M34 28l24 16-24 16z" fill="currentColor" />
+                </svg>
+            </button>
+        }
+    </div>
+    <p class="film-note">@T("The films add movement and sound to historical scenes. Select Postcard to see the original photograph.", "Les films animent et sonorisent des scènes d’époque. Touchez « Carte postale » pour voir la photographie originale.")</p>
 </section>
 
 @code {
     [Parameter] public int Stop { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private record Clip(string File, string Title, double Seconds, string? Card, string Description);
-    private static readonly Clip[][] Films = [
-        [new("ellezelles", "Ellezelles station", 7, "puzzles/img/ellezelles-la-gare-1906.jpg",
-            "Look for the bicycle by the tracks and the birds above the roof.")],
-        [new("arrival", "The arriving train", 8, "puzzles/img/flobecq-la-gare-train.jpg",
-            "A steam engine approaches the platform. Watch for the white cloud beside its wheels."),
-         new("hotel", "Hôtel National", 5, "puzzles/img/flobecq-la-station-hotel-national.jpg",
-            "Across the square, the hotel sign hangs above a group gathered on the corner."),
-         new("flobecq", "Flobecq in colour", 7, "puzzles/img/flobecq-la-gare-train.jpg",
-            "Smoke trails over the locomotive as travellers wait beneath the station canopy.")],
-        [new("ogy", "Ogy station", 7, "gallery/ogy.jpg",
-            "From the road you can see two small wooden huts and a row of trees."),
-         new("street", "Rue de la Station", 5, "trails/ogy.jpg",
-            "Two pedestrians pass each other beside the houses on the cobbled street."),
-         new("meadow", "Sheep beside the railway", 4.5, "puzzles/img/ogy-1-vue-du-chemin-de-fer.jpg",
-            "Four sheep graze in the meadow below the railway.")],
-        [new("lessines", "Lessines-Carrières", 7, null,
-            "Steam rises at the edge of the frame. The tracks lead past the stationmaster’s house.")]
+    private record Clip(int? Stop, string File, int Seconds, string Card, (string En, string Fr) Titles,
+        (string En, string Fr) CardCaptions, (string En, string Fr) FilmCaptions)
+    {
+        public string Title => T(Titles.En, Titles.Fr);
+        public string CardDescription => T(CardCaptions.En, CardCaptions.Fr);
+        public string Description => T(FilmCaptions.En, FilmCaptions.Fr);
+    }
+
+    // Keep the full edits from resources/ai-renders. The unlabeled montage spans
+    // multiple locations, so it must never be selected by GPS as a station film.
+    private static readonly Clip[] Films = [
+        new(1, "original-flobecq", 36, "puzzles/img/flobecq-la-gare-train.jpg",
+            ("Flobecq station", "Gare de Flobecq"),
+            ("A steam locomotive beside the platform at Flobecq.", "Une locomotive à vapeur le long du quai de Flobecq."),
+            ("A poster announces festivities on 8 June 1882. A train pulls in, then the view moves across the square to the Hôtel National.",
+             "Une affiche annonce les festivités du 8 juin 1882. Un train entre en gare. De l’autre côté de la place apparaît l’Hôtel National.")),
+        new(2, "original-ogy", 32, "puzzles/img/ogy-1-vue-du-chemin-de-fer.jpg",
+            ("Ogy station", "Gare d’Ogy"),
+            ("Seven sheep graze in the meadow below Ogy station. Can you spot the black one?",
+             "Sept moutons broutent dans le pré au pied de la gare d’Ogy. Voyez-vous le mouton noir ?"),
+            ("Follow the route from the meadow up Rue de la Station. Look for the Ogy sign as the view reaches the platform.",
+             "Depuis le pré, remontez la rue de la Station. En arrivant sur le quai, cherchez la pancarte « Ogy ».")),
+        new(null, "original-montage", 21, "gallery/flobecq.jpg",
+            ("Along the railway", "Au fil du rail"),
+            ("The platform at Flobecq, seen in the opening shot.", "Le quai de Flobecq que l’on voit au début du film."),
+            ("The film opens at Flobecq and continues along the street at Ogy. The locations of the final two scenes are unconfirmed.",
+             "Le film commence à Flobecq et se poursuit dans une rue d’Ogy. Les deux derniers lieux restent à identifier."))
     ];
 
-    private Clip selected = null!;
-    private bool showCard, failed;
-    private int currentStop = -1;
+    private Clip? selected;
+    private bool showCard, failed, focusPlayer;
+    private ElementReference heading;
+    private int currentStop = -1, playbackId;
 
     protected override void OnParametersSet()
     {
         if (Stop == currentStop) return;
         currentStop = Stop;
-        Select(Films[Stop][0]);
+        Select(Films.FirstOrDefault(clip => clip.Stop == Stop));
     }
 
-    private void Select(Clip clip)
+    private void Play(Clip clip)
+    {
+        focusPlayer = true;
+        Select(clip);
+    }
+
+    private void Select(Clip? clip)
     {
         selected = clip;
+        playbackId++;
         ShowFilm();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusPlayer) return;
+        focusPlayer = false;
+        await heading.FocusAsync();
     }
 
     private void ShowFilm() => showCard = failed = false;
 
-    private void PlaybackFailed()
-    {
-        failed = true;
-        showCard = selected.Card != null;
-    }
+    private void PlaybackFailed() => showCard = failed = true;
 }

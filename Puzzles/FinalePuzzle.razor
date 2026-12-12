@@ -36,7 +36,7 @@
 
         case Phase.Thread:
         case Phase.ThreadSolved:
-            <div class="pz-memories" role="group" aria-label="Station memories" style="--cols:@MemoryColumnsCss">
+            <div class="pz-memories" role="group" aria-label="@T("Station memories", "Souvenirs des gares")" style="--cols:@MemoryColumnsCss">
                 @for (var i = 0; i < _memories.Count; i++)
                 {
                     var index = i;
@@ -67,7 +67,8 @@
             </div>
             @if (_phase == Phase.ThreadSolved)
             {
-                <button type="button" class="pz-button" @onclick="StartAssembly" data-action="continue">@PuzzleText.Common.Continue</button>
+                <button type="button" class="pz-button pz-continue" @ref="_continueButton"
+                        @onclick="StartAssembly" data-action="continue">@PuzzleText.Common.Continue</button>
             }
             else
             {
@@ -92,11 +93,11 @@
                         {
                             var ghost = IsFlashing && GhostSlot == slot;
                             <button type="button" class="pz-slot @(ghost ? "is-ghost" : null) @(_assembly.SelectedPiece is not null ? "is-armed" : null)"
-                                    data-slot="@slot"
+                                    data-slot="@slot" @key="@($"slot-{slot}")" @ref="_slotRefs[slot]"
                                     style="@SlotCss(geo)"
                                     aria-label="@string.Format(PuzzleText.Finale.SlotLabel, PuzzleText.Finale.SlotNames[slot])"
-                                    disabled="@(_phase != Phase.Assembly)"
-                                    @onclick="() => PlaceSelectedAsync(slot)"></button>
+                                    disabled="@(_phase != Phase.Assembly || _assembly.SelectedPiece is null)"
+                                    @onclick="e => PlaceSelectedAsync(e, slot)"></button>
                         }
                     }
                     @for (var p = 0; p < PuzzleAssets.PieceCount; p++)
@@ -120,24 +121,24 @@
 
             @if (_phase == Phase.Assembly)
             {
-                <div class="pz-tray" role="group" aria-label="Loose postcard pieces">
+                <div class="pz-tray" role="group" aria-label="@T("Loose postcard pieces", "Morceaux de la carte postale")">
                     @for (var p = 0; p < PuzzleAssets.PieceCount; p++)
                     {
                         var piece = p;
                         if (!_assembly.IsPlaced(piece))
                         {
                             var geo = TornPieceView.GeometryFor(_assembly.CorrectSlotOf(piece));
-                            <div class="pz-loose @(_assembly.SelectedPiece == piece ? "is-selected" : null)"
-                                 role="button" tabindex="0" data-piece="@piece" @key="@($"loose-{piece}")"
+                            <button type="button" class="pz-loose @(_assembly.SelectedPiece == piece ? "is-selected" : null)"
+                                 data-piece="@piece" @key="@($"loose-{piece}")"
                                  aria-pressed="@(_assembly.SelectedPiece == piece ? "true" : "false")"
                                  aria-label="@string.Format(PuzzleText.Finale.PieceLabel, piece + 1)"
                                  style="@LooseCss(geo)"
                                  @ref="_looseRefs[piece]"
-                                 @onkeydown="e => HandlePieceKeyAsync(e, piece)">
+                                 @onclick="e => ActivatePieceAsync(e, piece)">
                                 <div class="pz-loose-tilt" style="--tilt:@LooseTilts[piece]deg">
                                     <TornPieceView SlotIndex="@_assembly.CorrectSlotOf(piece)" />
                                 </div>
-                            </div>
+                            </button>
                         }
                     }
                 </div>
@@ -177,11 +178,13 @@
     private readonly CompletionGuard _guard = new();
     private readonly PhotoSurface?[] _memoryRefs = new PhotoSurface?[3];
     private readonly ElementReference[] _looseRefs = new ElementReference[PuzzleAssets.PieceCount];
+    private readonly ElementReference[] _slotRefs = new ElementReference[PuzzleAssets.PieceCount];
     private readonly ElementReference[] _placedRefs = new ElementReference[PuzzleAssets.PieceCount];
     private readonly IJSObjectReference?[] _dragBindings = new IJSObjectReference?[PuzzleAssets.PieceCount];
     private readonly HashSet<int> _lit = [];
     private IReadOnlyList<AccessibleTarget>[] _keyboardTargets = [];
     private ElementReference _boardEl;
+    private ElementReference _continueButton;
     private DotNetObjectReference<FinalePuzzle>? _self;
     private Phase _phase = Phase.Locked;
     private string? _threadMessage;
@@ -189,6 +192,7 @@
     private string? _assemblyMessage;
     private int _assemblyMessageKey;
     private int? _animatePiece;
+    private bool _moveFocus;
     private bool _restored;
 
     /// <summary>The fragments the host has recorded; the finale opens only with all three.</summary>
@@ -197,7 +201,7 @@
     [Parameter] public EventCallback<FinaleCompletedArgs> OnCompleted { get; set; }
     /// <summary>Raised once the restored postcard has been presented: the host may hand over (video, teaser).</summary>
     [Parameter] public EventCallback OnReadyToContinue { get; set; }
-    [Parameter] public string? Eyebrow { get; set; } = "Ogy · Grand finale";
+    [Parameter] public string? Eyebrow { get; set; } = T("Ogy · Grand finale", "Ogy · Grande finale");
 
     private bool Has(string fragmentId) => CollectedFragmentIds?.Contains(fragmentId) == true;
     private bool AllCollected => PuzzleIds.FragmentsInOrder.All(Has);
@@ -251,7 +255,7 @@
                 new(PuzzleText.Finale.ChooseWindow, m.Card.Target, () => HandleThreadResultAsync(i, _thread.SelectTarget(), m.Card.Target.CenterX, m.Card.Target.CenterY)),
             };
             targets.AddRange(m.Card.NearMisses.Select(n => new AccessibleTarget(
-                n.MessageKey == "sign" ? "Station name sign" : "Postmark", n.Region,
+                n.MessageKey == "sign" ? PuzzleText.Finale.ChooseSign : PuzzleText.Finale.ChoosePostmark, n.Region,
                 () => HandleThreadResultAsync(i, new ThreadResult(ThreadOutcome.NearMiss, n.MessageKey), n.Region.CenterX, n.Region.CenterY))));
             return (IReadOnlyList<AccessibleTarget>)targets;
         }).ToArray();
@@ -281,6 +285,17 @@
 
         if (_phase == Phase.Assembly && _self is not null)
         {
+            // The frame sits above the pieces. A keyboard player can select
+            // a piece, tab across available slots, then resume in the tray.
+            if (_moveFocus && !_assembly.IsComplete)
+            {
+                _moveFocus = false;
+                var ids = Enumerable.Range(0, PuzzleAssets.PieceCount);
+                var next = _assembly.SelectedPiece is null
+                    ? _looseRefs[ids.First(p => !_assembly.IsPlaced(p))]
+                    : _slotRefs[ids.First(s => _assembly.PieceInSlot(s) is null)];
+                await next.FocusAsync();
+            }
             for (var p = 0; p < PuzzleAssets.PieceCount; p++)
             {
                 if (_assembly.IsPlaced(p) || _dragBindings[p] is not null) continue;
@@ -345,6 +360,7 @@
     private async Task SolveThreadAsync(int firstCard)
     {
         _phase = Phase.ThreadSolved;
+        EndFlash();
         _threadMessage = null;
         if (_threadHints.AnyHintUsed) _thread.MarkAssistanceUsed();
         // Light the window on every card, one after another, starting with the tapped one.
@@ -354,12 +370,16 @@
             await RefreshAsync();
             if (!await PauseAsync(260)) return;
         }
+        // On phones the three memories stack above the action. Wait until the
+        // windows have lit up before moving keyboard focus and the viewport.
+        if (_phase == Phase.ThreadSolved && !IsDisposed) await _continueButton.FocusAsync();
     }
 
-    private void StartAssembly()
+    private void StartAssembly(MouseEventArgs e)
     {
         if (_phase != Phase.ThreadSolved) return;
         _phase = Phase.Assembly;
+        _moveFocus = e.Detail == 0;
         _assemblyHints.Reset();
     }
 
@@ -383,16 +403,21 @@
         return outcome == PlaceOutcome.Snapped;
     }
 
-    private async Task HandlePieceKeyAsync(KeyboardEventArgs e, int piece)
+    // Pointer taps and drops already arrive through bindDraggable. Native keyboard
+    // activation and assistive clicks have detail zero.
+    private Task ActivatePieceAsync(MouseEventArgs e, int piece)
     {
-        if (e.Key is "Enter" or " ") await OnPieceTap(piece);
+        if (e.Detail != 0) return Task.CompletedTask;
+        _moveFocus = _assembly.SelectedPiece != piece;
+        return OnPieceTap(piece);
     }
 
-    private async Task PlaceSelectedAsync(int slot)
+    private async Task PlaceSelectedAsync(MouseEventArgs e, int slot)
     {
         if (_phase != Phase.Assembly || _assembly.SelectedPiece is not int piece) return;
         await Js.InvokeVoidAsync("rememberRect", _looseRefs[piece]);
         var outcome = _assembly.PlaceSelected(slot);
+        _moveFocus = e.Detail == 0 && outcome == PlaceOutcome.Snapped;
         await HandlePlacementAsync(piece, outcome);
     }
 
@@ -410,6 +435,7 @@
         switch (outcome)
         {
             case PlaceOutcome.Snapped:
+                EndFlash();
                 await DisposeDragBindingAsync(piece);
                 _assemblyMessage = null;
                 _assemblyHints.NoteActivity();

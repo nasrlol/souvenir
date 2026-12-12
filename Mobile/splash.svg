@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="440" viewBox="0 0 440 440">
+  <!-- Outline the lettering so Android's resource compiler needs no font renderer. -->
+  <circle cx="220" cy="220" r="190" fill="none" stroke="#E42127" stroke-width="30" stroke-dasharray="560 90 260 150" stroke-linecap="round"/>
+  <g fill="#231F20" fill-rule="evenodd">
+    <path d="M96 166h23v90h47v19H96Z"/>
+    <path d="M217 277c-25 0-43-13-43-31 0-14 10-25 24-27-12-3-20-13-20-25 0-18 17-30 39-30s39 12 39 30c0 12-8 22-20 25 14 2 24 13 24 27 0 18-18 31-43 31Zm0-17a19 16 0 1 0 0-32 19 16 0 1 0 0 32Zm0-49a16 15 0 1 0 0-30 16 15 0 1 0 0 30Z"/>
+    <path d="M270 166h78v19l-45 90h-24l45-90h-54Z"/>
+  </g>
+</svg>

@@ -10,9 +10,9 @@ Run from the repository root with the .NET 11 SDK.
 dotnet run --project Server/Family.csproj
 ```
 
-The service defaults to `http://localhost:5162`. Local browser origins `http://localhost:5161` and `https://localhost:7013` are allowed. Under `ASPNETCORE_ENVIRONMENT=Development`, all origins are allowed unless `FamilyOrigin` is set. Use this environment only for local testing.
+The service defaults to `http://localhost:5162`. It allows browser requests from `http://localhost:5161` and `https://localhost:7013` by default, including in Development. Set `FamilyOrigin` to replace this list.
 
-Run `./Server/Test-Family.ps1` in PowerShell 7.3 or later to exercise validation, CORS, ties, concurrent duplicate awards and persistence across restarts in a temporary directory on a separate port.
+Run `./Server/Test-Family.ps1` in PowerShell 7.3 or later. This builds the Release configuration and runs tests in a temporary folder on a separate port. It checks all eight cards, input validation, browser access, caching, ties, concurrent duplicate awards, room limits, isolation and persistence across restarts.
 
 ## Client contract
 
@@ -20,9 +20,17 @@ Generate a room code and player ID independently from 16 cryptographically rando
 
 - `GET /family/{room}` returns an empty array for an unknown valid room.
 - `POST /family/{room}` accepts JSON such as `{"player":"6701c4d3023a42bbac6e41cb8e77634a","name":"Zoé","card":"ogy"}`.
-- Cards are `ellezelles`, `flobecq`, `ogy` and `finale`. Repeated awards are harmless. The first award fixes the nickname for this room and player ID. Names must be nonblank and contain at most 20 UTF-16 code units with no control characters.
+- Each player appears on the shared board after their first award. That award fixes the nickname for this room and player ID. Names must be nonblank and contain at most 20 UTF-16 code units with no control characters.
+- Each of the eight card IDs below counts once per player. Retrying an award leaves the score unchanged.
 - Both endpoints return an array such as `[{"player":"6701c4d3023a42bbac6e41cb8e77634a","name":"Zoé","cards":["ogy"]}]`. Sort order is descending unique card count, then nickname and player ID. Display equal ranks for equal counts.
 - Invalid values return 400, exceeding 64 members returns 409, and requests over 2 KiB can return 413. Send JSON with `Content-Type: application/json`.
+
+| Stop | Station puzzle | Additional cards |
+|---|---|---|
+| Ellezelles | `ellezelles` | `junction` |
+| Flobecq | `flobecq` | `square` |
+| Ogy | `ogy` | `timetable`, `finale` |
+| Lessines | — | `crossing` |
 
 ## HTTPS and phones
 

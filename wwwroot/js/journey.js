@@ -1,190 +1,354 @@
-import { locomotive } from "./locomotive.js";
-
-let host, canvas, observer, frame, watch, speech, track, stations, distance, direction, redraw;
+import { drawAtlas, preloadAtlas } from "./atlas.js";
 import { createCab } from "./cab-renderer.js";
-let generation = 0, cab, overview, moving, destination;
-export function view(show) {
-    overview=show;
-    redraw?.();
-}
-import { progress } from "./family.js";
-export { save } from "./family.js";
+import { createExplore } from "./explore.js";
+import { locomotive } from "./locomotive.js";
+import { startRail, stopRail, updateRail, disposeRail } from "./rail-sound.js";
+import { stopVoice } from "./voice.js";
+
+let host, canvas, viewport, observer, track, stations, cab, explore, overview;
+let mode, distance, destination, direction, reverseLine, moving, automatic, sound, frame, watch;
+let width, height, density, atlasRequested, demo;
 
 function sample(d) {
-    let lo = 0, hi = track.length-1;
-    while (hi-lo>1) {
-        const mid = (lo+hi)>>1;
+    let lo = 0, hi = track.length - 1;
+    while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
         if (track[mid][2] < d) lo = mid;
         else hi = mid;
     }
     const [x,y,start] = track[lo], [u,v,end] = track[hi];
-    const f = Math.max(0, Math.min(1, (d-start)/(end-start)));
-    return [x+f*(u-x),y+f*(v-y)];
+    const f = Math.max(0, Math.min(1, (d - start) / (end - start)));
+    return [x + f*(u-x), y + f*(v-y)];
 }
 
-export function start(ref, bytes, flobecq, ogy) {
+// A train starting at either terminal always looks back along the track.
+function facing(at, sign) {
+    return at === 0 ? 1 : at === stations.at(-1) ? -1 : sign;
+}
+
+export function start(ref, bytes, flobecq, ogy, initial = 0, reverse = false) {
+    if (host) dispose();
     host = ref;
     canvas = document.querySelector("#rail");
-    if (bytes.byteOffset % 4) bytes=bytes.slice();
-    const points = new Float32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4);
+    viewport = canvas.closest(".viewport");
+    if (bytes.byteOffset % 4) bytes = bytes.slice();
+    const points = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength/4);
     track = [];
-    for (let i=0;i<points.length;i+=3) track.push(points.subarray(i,i+3));
+    for (let i=0; i<points.length; i+=3) track.push(points.subarray(i,i+3));
     stations = [0, flobecq, ogy, track.at(-1)[2]];
-    distance = 0;
-    direction = 1;
-    overview = moving = false;
-    destination = 0;
-    cab = createCab(document.querySelector("#cab"), sample, stations[3], stations);
-    observer = new ResizeObserver(layout);
+    distance = destination = stations[initial] ?? 0;
+    reverseLine = reverse;
+    direction = facing(distance, reverseLine ? -1 : 1);
+    moving = automatic = sound = atlasRequested = false;
+    mode = "cab";
+    cab = createCab(document.querySelector("#cab"), sample, stations.at(-1), stations);
+    observer = new ResizeObserver(() => layout());
     observer.observe(canvas);
+    document.addEventListener("visibilitychange", visibility);
     layout();
-    return progress();
 }
 
-function layout() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    cab.resize();
-    const ratio = Math.min(2,devicePixelRatio);
+// Keep the landscape, compass and labels in a single backing surface. Only the
+// engine moves when the visitor opens the route map during an animated ride.
+function makeOverview(w, h) {
+    const ratio = Math.min(2, devicePixelRatio);
     const paper = document.createElement("canvas");
     paper.width = canvas.width = Math.round(w*ratio);
     paper.height = canvas.height = Math.round(h*ratio);
     const c = paper.getContext("2d");
-    c.scale(ratio,ratio);
-    const pad = w < 550 ? 46 : 78;
-    const xs = track.map(p=>p[0]), ys = track.map(p=>p[1]);
-    const left = Math.min(...xs), top = Math.min(...ys);
-    const sx = (w-pad*2)/(Math.max(...xs)-left), sy = Math.max(30,h-230)/(Math.max(...ys)-top);
-    const screen = ([x,y])=>[pad+(x-left)*sx, 145+(y-top)*sy];
-    const pos = d=>screen(sample(d));
-    const angle = d=>{
-        const [x,y]=pos(d-190), [u,v]=pos(d+190);
-        return Math.atan2(v-y,u-x);
-    };
-    landscape(c,w,h);
-    c.lineJoin = c.lineCap = "round";
-    c.beginPath();
-    for (const point of track) c.lineTo(...screen(point));
-    for (const [color,size] of [["#fff3d4",17],["#a59372",11],["#373f39",8],["#e8cda2",4]]) {
-        c.strokeStyle=color; c.lineWidth=size; c.stroke();
-    }
-    for (let d=0; d<stations[3]; d+=10/sx) {
-        c.save(); c.translate(...pos(d)); c.rotate(angle(d));
-        c.fillStyle="#564d3f"; c.fillRect(-1,-6,2,12); c.restore();
-    }
-    const labels = canvas.parentElement.querySelectorAll("button");
-    stations.forEach((d,i)=>{
-        const [x,y]=pos(d);
-        c.fillStyle="#a34129"; c.strokeStyle="#fff6da"; c.lineWidth=3;
-        c.beginPath(); c.arc(x,y,9,0,Math.PI*2); c.fill(); c.stroke();
-        labels[i].dataset.index=i;
-        labels[i].style.left=x+"px";
-        labels[i].style.top=(y+(i%2 ? 32 : -60))+"px";
-    });
+    c.scale(ratio, ratio);
+    const labels = canvas.parentElement.querySelectorAll("nav button");
+    const screen = drawAtlas(c, w, h, track, stations, labels);
+    const pos = d => screen(sample(d));
+    const scale = Math.min(1.25, w/510);
     const ctx = canvas.getContext("2d");
-    redraw = ()=>{
-        if(!overview) return cab.frame(distance,direction,moving,performance.now());
-        ctx.drawImage(paper,0,0);
-        ctx.save(); ctx.scale(ratio,ratio); ctx.translate(...pos(distance));
-        const scale = Math.min(1.25,w/510);
-        ctx.scale(scale,scale);
-        locomotive(ctx,angle(distance)+(direction<0 ? Math.PI : 0),distance*sx/scale);
+    return () => {
+        const [x,y] = pos(distance-190), [u,v] = pos(distance+190);
+        const angle = Math.atan2(v-y, u-x) + (direction < 0 ? Math.PI : 0);
+        ctx.drawImage(paper, 0, 0);
+        ctx.save();
+        ctx.scale(ratio, ratio);
+        ctx.translate(...pos(distance));
+        ctx.scale(scale, scale);
+        locomotive(ctx, angle, distance*screen.scale/scale);
         ctx.restore();
     };
-    redraw();
 }
-function landscape(c,w,h) {
-    let seed=87;
-    const rand=()=> (seed=seed*16807%2147483647)/2147483647;
-    c.fillStyle="#e8e2c2"; c.fillRect(0,0,w,h);
-    for(let i=0;i<95;i++) {
-        c.save(); c.translate(rand()*w,rand()*h); c.rotate(rand()*.9-.45);
-        c.fillStyle=["#e2cb87","#9cb68a","#fff3ce","#bbca93"][i%4]+"70";
-        c.fillRect(-60,-32,45+rand()*120,32+rand()*86); c.restore();
-    }
-    for(let i=0;i<28;i++) {
-        const x=rand()*w,y=rand()*h;
-        for(let j=0;j<7;j++){
-            const a=x+rand()*48,b=y+rand()*30;
-            c.fillStyle="#6a725742"; c.beginPath(); c.ellipse(a+4,b+4,7,3,0,0,7); c.fill();
-            c.fillStyle=["#658264","#82965c","#a7ad6c"][j%3];
-            c.beginPath(); c.arc(a,b,3+rand()*4,0,7); c.fill();
-        }
-    }
-    c.fillStyle="#344e42"; c.font="bold 13px Georgia";
-    c.fillText("↑ N",w-43,26);
-    c.font="italic 14px Georgia"; c.fillText("RAVeL  ·  Ligne 87",16,h-16);
+
+function draw() {
+    if (mode === "cab") cab.frame(distance, direction, moving, performance.now());
+    else if (mode === "overview") overview?.();
+    else explore?.draw(distance, direction);
 }
-function ride(target, duration) {
+
+function layout(switched = false) {
+    if (!host) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) {
+        width = height = 0;
+        return;
+    }
+    // A cached atlas remains valid when switching views at the same size.
+    // Rebuild it on the next visit after a resize or new terrain arrives.
+    if (width !== w || height !== h || density !== devicePixelRatio) {
+        width = w;
+        height = h;
+        density = devicePixelRatio;
+        overview = null;
+    } else if (!switched) return;
+    if (mode === "cab") cab.resize();
+    else if (mode === "overview") overview ??= makeOverview(w, h);
+    else if (explore) explore.resize();
+    else {
+        const select = index => host.invokeMethodAsync("SelectStation", index);
+        explore = createExplore(document.querySelector("#explore"), track, stations, sample, select);
+    }
+    draw();
+}
+
+export function view(next) {
+    mode = next;
+    if (mode === "overview" && !atlasRequested) {
+        atlasRequested = true;
+        const ref = host;
+        preloadAtlas().then(() => {
+            if (host !== ref) return;
+            overview = null;
+            if (mode === "overview") layout(true);
+        });
+    }
+    layout(true);
+}
+
+export function audio(enabled) {
+    if (enabled === sound) return;
+    sound = enabled;
+    if (!sound) stopRail();
+    else if (automatic || demo?.level) startRail();
+}
+
+// Demonstration time runs at 24×. The speedometer shows the train's km/h,
+// while distance and station boundaries remain in real GPX metres.
+const cruising = [0, 18, 36, 60];
+const metresPerSecond = 24 / 3.6;
+
+function driving(now, arrived = -1) {
+    demo.reported = now;
+    const remaining = Math.round(Math.abs(stations[demo.next] - distance));
+    host.invokeMethodAsync("Driving", demo.level, Math.round(demo.speed),
+        remaining, demo.next, arrived, reverseLine);
+}
+
+export function manual(enabled, stationIndex, reverse = false) {
+    stopWatch();
+    stopVoice();
+    cancelAnimationFrame(frame);
+    stopRail();
+    viewport.classList.remove("riding");
+    moving = automatic = false;
+    distance = destination = stations[stationIndex];
+    direction = facing(distance, reverse ? -1 : 1);
+    reverseLine = enabled ? direction < 0 : reverse;
+    demo = enabled ? { level: 0, speed: 0, next: stationIndex + direction } : null;
+    layout(true);
+    if (demo) driving(performance.now());
+}
+
+function brake(arrived = -1) {
+    cancelAnimationFrame(frame);
+    moving = false;
+    demo.level = demo.speed = 0;
+    destination = distance;
+    if (arrived >= 0) {
+        direction = facing(distance, direction);
+        reverseLine = direction < 0;
+        demo.next = arrived + direction;
+    }
+    stopRail(arrived >= 0);
+    draw();
+    driving(performance.now(), arrived);
+}
+
+function driveFrame(now) {
+    if (!demo?.level) return;
+    if (document.hidden) return brake();
+    const dt = Math.min(.1, Math.max(0, now - demo.last) / 1000);
+    demo.last = now;
+    const target = stations[demo.next];
+    const remaining = Math.abs(target - distance);
+    // Limit speed by the braking distance on approach to the next platform.
+    const limit = Math.min(cruising[demo.level], Math.sqrt(2 * 60 * remaining / metresPerSecond));
+    const previous = demo.speed;
+    demo.speed += Math.min(40 * dt, Math.max(-60 * dt, limit - previous));
+    const step = (previous + demo.speed) * .5 * dt * metresPerSecond;
+    if (step >= remaining) {
+        distance = target;
+        return brake(demo.next);
+    }
+    distance += direction * step;
+    if (sound) updateRail(0, demo.speed / cruising[3]);
+    draw();
+    frame = requestAnimationFrame(driveFrame);
+    if (now - demo.reported >= 250) driving(now);
+}
+
+export function drive(level) {
+    if (!demo || !Number.isInteger(level) || level < 0 || level > 3 || level === demo.level) return;
+    if (!level || document.hidden) return brake();
+    if (!moving) {
+        stopVoice();
+        moving = true;
+        demo.last = performance.now();
+        if (sound) startRail();
+        frame = requestAnimationFrame(driveFrame);
+    }
+    demo.level = level;
+    driving(performance.now());
+}
+
+function ride(target, duration, byTrain) {
     cancelAnimationFrame(frame);
     destination = target;
-    const from = distance, start=performance.now();
-    if (Math.abs(target-from)>3) direction = Math.sign(target-from);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) duration=0;
+    const from = distance, start = performance.now();
+    if (Math.abs(target-from) > 3) direction = Math.sign(target-from);
+    else if (byTrain) direction = reverseLine ? -1 : 1;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) duration = 0;
+    moving = duration > 0;
+    automatic = moving && byTrain;
+    viewport.classList.toggle("riding", automatic);
+    if (automatic && sound) startRail();
+    else stopRail();
+
     function tick(now) {
-        const t=duration ? Math.min(1,(now-start)/duration) : 1;
-        distance=from+(target-from)*t*t*(3-2*t);
-        moving=t<1;
-        redraw();
-        if(t<1) frame=requestAnimationFrame(tick);
+        const t = duration ? Math.min(1, Math.max(0, (now-start)/duration)) : 1;
+        distance = from + (target-from)*t*t*(3-2*t);
+        if (t < 1) {
+            if (automatic && sound) updateRail(t, 4*t*(1-t));
+            frame = requestAnimationFrame(tick);
+        } else {
+            distance = target;
+            direction = facing(distance, direction);
+            if (automatic && sound) stopRail(true);
+            moving = automatic = false;
+            viewport.classList.remove("riding");
+        }
+        draw();
     }
     tick(start);
 }
+
 function stopWatch() {
-    generation++;
-    if (watch != null) (window.souvenirGPS ?? navigator.geolocation).clearWatch(watch);
-    watch=null;
+    const current = watch;
+    watch = null;
+    if (current?.id != null) current.provider.clearWatch(current.id);
 }
+
+function report(active, text, index = -1) {
+    return host.invokeMethodAsync("Position", active, text, index);
+}
+
+function message(en, fr) {
+    return document.documentElement.lang === "fr" ? fr : en;
+}
+
 export function locate(enable) {
     stopWatch();
-    const id=generation;
-    const report=(active,text,index=-1)=>host.invokeMethodAsync("Position",active,text,index);
-    if(!enable) return report(false,"");
-    if(!(window.souvenirGPS ?? navigator.geolocation)) return report(false,"GPS unavailable. Choose a station.");
-    report(true,"Finding your position…");
-    watch=(window.souvenirGPS ?? navigator.geolocation).watchPosition(async ({coords})=>{
-        if(id!==generation) return;
-        const [at,error]=await host.invokeMethodAsync("Snap",coords.latitude,coords.longitude);
-        if(id!==generation) return;
-        if(error>350 || coords.accuracy>350){
-            stopWatch();
-            report(false,error>350 ? "Outside the trail area. Choose a station to explore." : "GPS too imprecise. Choose a station or retry.");
+    if (!enable || demo) return report(false, "");
+    const provider = window.souvenirGPS ?? navigator.geolocation;
+    if (!provider) return report(false, message("GPS unavailable. Choose a station.",
+        "GPS indisponible. Choisissez un arrêt."));
+    const current = watch = { provider, sequence: 0 };
+    report(true, message("Finding your position…", "Recherche de votre position…"));
+    function fail(text = message("Location unavailable. Select a station to travel automaticly.",
+        "Localisation indisponible. Choisissez un arrêt pour continuer.")) {
+        if (watch !== current) return;
+        stopWatch();
+        return report(false, text);
+    }
+    async function update({coords}) {
+        if (watch !== current) return;
+        // A previous fix may still be in the native or WebAssembly host when
+        // another fix arrives, the user selects a station or a sheet opens.
+        const sequence = ++current.sequence;
+        let result;
+        try {
+            result = await host.invokeMethodAsync("Snap", coords.latitude, coords.longitude);
+        } catch {
+            if (sequence === current.sequence) return fail();
             return;
         }
-        const index=stations.reduce((best,d,i)=>Math.abs(at-d)<Math.abs(at-stations[best]) ? i : best,0);
-        if (speech && index!==Number(canvas.parentElement.querySelector("button[aria-pressed=true]")?.dataset.index)) speak("");
-        if (Math.abs(at-destination)>2) ride(at,900);
-        report(true,"Following GPS · "+(at/1000).toFixed(1)+" km along the trail · nearest stop selected",index);
-    },()=>{
-        if(id!==generation) return;
-        stopWatch(); report(false,"Location unavailable. Select a station to travel manually.");
-    },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+        if (watch !== current || sequence !== current.sequence) return;
+        const [at, error] = result;
+        if (error > 350) return fail(message("Outside the trail area. Choose a station to explore.",
+            "Vous êtes loin du parcours. Choisissez un arrêt à explorer."));
+        if (coords.accuracy > 350) return fail(message("GPS too imprecise. Choose a station or retry.",
+            "Position trop imprécise. Réessayez ou choisissez un arrêt."));
+        const index = stations.reduce((best,d,i) => Math.abs(at-d) < Math.abs(at-stations[best]) ? i : best, 0);
+        if (Math.abs(at-destination) > 2) ride(at, 900, false);
+        const km = ((reverseLine ? stations.at(-1) - at : at) / 1000).toFixed(1);
+        return report(true, message(
+            "Following GPS · " + km + " km along the trail · nearest stop selected",
+            "Suivi GPS · " + km.replace(".", ",") + " km sur le parcours · arrêt le plus proche sélectionné"
+        ), index);
+    }
+    try {
+        current.id = provider.watchPosition(update, () => fail(), {
+            enableHighAccuracy: true, maximumAge: 5000, timeout: 15000
+        });
+    } catch {
+        return fail();
+    }
 }
-export function travel(index) {
-    stopWatch(); speak(""); overview=false;
-    host.invokeMethodAsync("Position",false,"",-1);
-    ride(stations[index], Math.min(9000,Math.abs(distance-stations[index])*1.5));
+
+export function travel(index, reverse = reverseLine) {
+    demo = null;
+    stopWatch();
+    stopVoice();
+    mode = "cab";
+    reverseLine = reverse;
+    cab.resize();
+    const target = stations[index];
+    ride(target, Math.min(9400, Math.abs(distance-target)*1.5), true);
 }
+
+function stopMotion() {
+    if (demo?.level) return brake();
+    cancelAnimationFrame(frame);
+    stopRail();
+    if (!moving) return;
+    moving = automatic = false;
+    viewport.classList.remove("riding");
+    distance = destination;
+    direction = facing(distance, direction);
+    draw();
+}
+
+function visibility() {
+    if (!document.hidden) return;
+    stopMotion();
+    if (watch) {
+        stopWatch();
+        report(false, "");
+    }
+}
+
 export function pause() {
-    locate(false); speak(""); cancelAnimationFrame(frame);
-    moving=false;distance=destination;redraw();
+    stopWatch();
+    stopVoice();
+    stopMotion();
 }
-export function speak(text) {
-    speech=null;
-    (window.souvenirVoice ?? window.speechSynthesis)?.cancel();
-    const update=(active,error=null)=>host.invokeMethodAsync("Voice",active,error);
-    if (!text) return update(false);
-    const unavailable="No voice available. Read Gaston’s story below.";
-    if(!(window.souvenirVoice ?? window.speechSynthesis)) return update(false,unavailable);
-    const line=speech=new (window.SouvenirUtterance ?? window.SpeechSynthesisUtterance)(text);
-    line.lang="en-GB"; line.rate=.94;
-    line.onend=line.onerror=e=>{
-        if(line!==speech) return;
-        speech=null; update(false,e.type==="error" ? unavailable : null);
-    };
-    update(true); (window.souvenirVoice ?? window.speechSynthesis).speak(line);
-}
+
 export function dispose() {
-    stopWatch(); cancelAnimationFrame(frame); observer?.disconnect(); cab?.dispose();
-    speech=null; (window.souvenirVoice ?? window.speechSynthesis)?.cancel(); host=null;
+    demo = null;
+    document.removeEventListener("visibilitychange", visibility);
+    stopWatch();
+    stopVoice();
+    cancelAnimationFrame(frame);
+    disposeRail();
+    observer?.disconnect();
+    cab?.dispose();
+    explore?.dispose();
+    viewport?.classList.remove("riding");
+    host = canvas = viewport = observer = track = stations = cab = explore = overview = null;
+    width = height = density = 0;
 }

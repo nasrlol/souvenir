@@ -2,12 +2,12 @@
 {
     var scan = Scans[Stop];
     <figure class="gallery" style="margin:1.5rem 0">
-        <img src="gallery/@(scan.File).jpg" alt="@scan.Alt"
+        <img src="gallery/@(scan.File).jpg" alt="@T(scan.Alt, scan.AltFr)"
              width="@scan.Width" height="@scan.Height" loading="lazy" decoding="async"
              style="display:block;width:100%;height:auto;max-height:52vh;object-fit:contain;background:#e8e0cb" />
         <figcaption style="padding:.8rem 0;border-bottom:1px solid currentColor;font-size:.95rem;line-height:1.5">
-            <strong style="display:block;margin-bottom:.3rem">@scan.Title</strong>
-            @scan.Caption
+            <strong style="display:block;margin-bottom:.3rem">@T(scan.Title, scan.TitleFr ?? scan.Title)</strong>
+            @T(scan.Caption, scan.CaptionFr)
         </figcaption>
     </figure>
 }
@@ -15,20 +15,30 @@
 @code {
     [Parameter] public int Stop { get; set; }
 
-    private record Scan(string File, int Width, int Height, string Title, string Alt, string Caption);
+    private record Scan(string File, int Width, int Height, string Title, string Alt, string AltFr,
+        string Caption, string CaptionFr, string? TitleFr = null);
 
     private static readonly Scan[] Scans = [
         new("ellezelles", 1280, 820, "Ellezelles · Environs de la Gare",
             "A group of adults and children on a cobbled street beside a small white building with a steeple.",
-            "Most of the people in the street have turned towards the camera. Look at the woman in the centre. Who’s bundled in white in her arms?"),
+            "Des adultes et des enfants dans une rue pavée, près d’un petit bâtiment blanc surmonté d’un clocher.",
+            "Most of the people in the street have turned towards the camera. Look at the woman in the centre. Who’s bundled in white in her arms?",
+            "Presque tout le monde s’est tourné vers le photographe. Regardez la femme au centre. Qui porte-t-elle dans ses bras, tout de blanc vêtu ?"),
         new("flobecq", 1280, 816, "Flobecq · Intérieur de la Gare",
             "The railway tracks between two platforms, with tall lamps and a canopy over the far platform.",
-            "Start at the lamp on the right and follow the row of lamps into the distance. Across the tracks, a figure in dark clothes stands just outside the shelter."),
+            "Les voies entre deux quais bordés de hauts réverbères. Une marquise couvre une partie du quai d’en face.",
+            "Start at the lamp on the right and follow the row of lamps into the distance. Across the tracks, a figure in dark clothes stands just outside the shelter.",
+            "Partez du réverbère de droite et suivez la rangée du regard. De l’autre côté des voies, une silhouette en vêtements sombres se tient juste devant l’abri."),
         new("ogy", 1280, 850, "Ogy · La Station",
             "A roadside view of Ogy station with a fence, two small huts and a row of trees.",
-            "This is the view from the road. Can you spot the two figures beside the fence below the station nameboard?"),
+            "La gare d’Ogy vue depuis la route, avec une clôture, deux petites cabanes et une rangée d’arbres.",
+            "This is the view from the road. Can you spot the two figures beside the fence below the station nameboard?",
+            "Nous voici côté rue. Voyez-vous les deux personnes près de la clôture, sous le panneau qui indique le nom de la gare ?"),
         new("portrait", 600, 1001, "From the railway collection · Unidentified worker",
             "A man with a moustache and folded hands wears a peaked cap and a dark uniform with a row of bright buttons.",
-            "The photographer caught the glint of a chain across his coat. His name, the date and the location are unverified. We don’t know whether he worked on Line 87.")
+            "Un homme moustachu, les mains jointes, porte une casquette à visière et un uniforme sombre aux boutons brillants.",
+            "The photographer caught the glint of a chain across his coat. His name, the date and the location are unverified. We don’t know whether he worked on Line 87.",
+            "Une chaîne brille sur sa veste. On ignore son nom, la date et le lieu de la prise de vue. Travaillait-il sur la ligne 87 ? Le mystère reste entier.",
+            "Collection ferroviaire · Cheminot inconnu")
     ];
 }

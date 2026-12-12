@@ -4,8 +4,8 @@
 @inject NavigationManager Navigation
 @implements IAsyncDisposable
 
-<PageTitle>Station archive · Line 87</PageTitle>
-<main class="journey">
+<PageTitle>@T("Station archive · Line 87", "Archives des gares · Ligne 87")</PageTitle>
+<main class="journey" lang="@T("en", "fr")" @ref="archive" @onkeydown="HandleKey">
     @if (panel == Panel.Shutter)
     {
         <TimeShutter Stop="stop" OnClose="Back" />
@@ -20,74 +20,109 @@
     }
     else
     {
-        <section class="sheet station-archive">
-            <a class="back" href="/">← Back to train</a>
+        <section class="sheet station-archive" aria-labelledby="archive-title">
+            <header>
+                <a class="back" href="@TrainLink" aria-label="@T("Back to train", "Retour au train")">
+                    <svg aria-hidden="true" width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.5 2 9l7.5 7.5"/></svg>
+                </a>
+                <h1 id="archive-title">@T("Station archive", "Archives des gares")</h1>
+            </header>
             <div class="archive-top">
-                <label>Station archive
-                    <select aria-label="Station" value="@Current.Slug" @onchange="ChangeStation">
+                <label>@T("Line 87 · Stop", "L87 · Arrêt") @(stop + 1) @T("of", "sur") @Station.All.Length
+                    <select aria-label="@T("Station", "Gare")" value="@Current.Slug" @onchange="ChangeStation">
                         @foreach (var site in Station.All)
                         {
                             <option value="@site.Slug">@site.Name</option>
                         }
                     </select>
                 </label>
-                <button type="button" class="clip" disabled="@locating" @onclick="Nearest">
-                    <RailIcon Name="gps"/> @(locating ? "Locating…" : "Nearest stop")
+                <button type="button" class="clip" @onclick="Nearest">
+                    <RailIcon Name="gps"/> @(locating ? T("Cancel GPS", "Annuler") : T("Nearest stop", "Gare proche"))
                 </button>
             </div>
             <div role="status">@status</div>
             <figure>
-                <img src="@photos[photo]" alt="@Current.Name · @Caption" />
+                <img @key="photos[photo]" src="@photos[photo]" alt="@Current.Name · @Caption" decoding="async" />
                 <figcaption>
                     @if (photos.Length > 1)
                     {
-                        <button aria-label="Previous postcard" @onclick="() => photo = (photo + photos.Length - 1) % photos.Length">‹</button>
+                        <button aria-label="@T("Previous postcard", "Carte postale précédente")" @onclick="() => photo = (photo + photos.Length - 1) % photos.Length">‹</button>
                     }
-                    <span aria-live="polite">@Caption<br />@(photo + 1) / @photos.Length</span>
+                    <span aria-live="polite" aria-atomic="true">@Caption<br /><span>@(photo + 1) / @photos.Length</span></span>
                     @if (photos.Length > 1)
                     {
-                        <button aria-label="Next postcard" @onclick="() => photo = (photo + 1) % photos.Length">›</button>
+                        <button aria-label="@T("Next postcard", "Carte postale suivante")" @onclick="() => photo = (photo + 1) % photos.Length">›</button>
                     }
                 </figcaption>
             </figure>
             <div class="archive-links">
                 @if (Current.ShutterFile != null)
                 {
-                    <button class="clip" disabled="@locating" @onclick="() => panel = Panel.Shutter"><RailIcon Name="camera"/> Then &amp; now</button>
+                    <button class="clip" data-panel="Shutter" disabled="@locating" @onclick="() => Open(Panel.Shutter)"><RailIcon Name="camera"/> @T("Then & now", "Hier et aujourd’hui")</button>
                 }
-                <button class="clip" disabled="@locating" @onclick="() => panel = Panel.Films"><RailIcon Name="film"/> Animated postcards</button>
+                <button class="clip" data-panel="Films" disabled="@locating" @onclick="() => Open(Panel.Films)"><RailIcon Name="film"/> @T("Film collection", "Les films")</button>
             </div>
             <h2>@HistoryNotes.Titles[stop]</h2>
             <p>@HistoryNotes.Facts[stop]</p>
-            <button class="clip" disabled="@locating" @onclick="() => panel = Panel.Notes"><RailIcon Name="book"/> More history &amp; sources</button>
+            <button class="clip" data-panel="Notes" disabled="@locating" @onclick="() => Open(Panel.Notes)"><RailIcon Name="book"/> @T("More history & sources", "Histoire et sources")</button>
         </section>
     }
 </main>
 
 <style>
-    .station-archive .archive-top,.station-archive .archive-links,.station-archive figcaption {
+    .station-archive header,.station-archive .archive-top,.station-archive .archive-links,.station-archive figcaption {
         display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap
     }
-    .station-archive .archive-top { margin-top:18px;align-items:end }
-    .station-archive select { display:block;background:transparent;color:inherit;border:0;border-bottom:1px solid currentColor;font:bold 24px Lora,Georgia,serif;min-height:44px }
-    .station-archive figure { background:#fffaf0;margin:16px 0;padding:7px;box-shadow:0 2px 6px #51381540 }
-    .station-archive figure img { display:block;width:100%;height:34dvh;object-fit:contain;background:#ebe0ca }
-    .station-archive figcaption { flex-wrap:nowrap;text-align:center;padding-top:6px;color:#122635;font-size:13px }
-    .station-archive figcaption span { flex:1 }
-    .station-archive figcaption button { background:transparent;border:0;font:28px Georgia;color:inherit;width:44px;height:44px }
-    .station-archive .clip { display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;width:auto;margin:0;padding:10px 12px;border:1px solid #12263555;border-radius:22px;background:#fffcf3;color:#122635;font:700 14px Figtree,system-ui }
+    .station-archive header { justify-content:flex-start;gap:16px;flex-wrap:nowrap }
+    .station-archive h1 { margin:0;font:600 clamp(21px,6.6vw,26px)/1.1 Inter,system-ui;letter-spacing:-.02em }
+    .station-archive header .back,.station-archive figcaption button {
+        display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0;padding:0;
+        background:transparent;color:#E42127;border:2px solid currentColor;border-radius:50%;font:400 28px/1 Inter,system-ui
+    }
+    .station-archive .archive-top { margin-top:24px;align-items:end }
+    .station-archive label { color:#6B682B;font-size:14px }
+    .station-archive select { display:block;background:transparent;color:#231F20;border:0;border-bottom:1px solid #B8B248;font:600 22px Inter,system-ui;min-height:44px }
+    .station-archive figure { margin:18px 0 }
+    .station-archive figure img { display:block;width:100%;height:clamp(170px,32dvh,350px);object-fit:contain;background:#EDE7D6;border-radius:6px }
+    .station-archive figcaption { flex-wrap:nowrap;text-align:center;padding-top:12px;font-size:15px;font-weight:600 }
+    .station-archive figcaption > span { flex:1 }
+    .station-archive figcaption span span { color:#6B682B;font-size:13px;font-weight:400 }
+    .station-archive .clip {
+        display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;width:auto;margin:0;
+        padding:10px 12px;border:1px solid #77732F;border-radius:8px;background:transparent;color:#5E5A22;font:500 14px Inter,system-ui
+    }
+    .station-archive .archive-top .clip { padding-inline:8px }
     .station-archive .archive-links .clip { flex:auto }
-    .station-archive [role=status] { font-size:13px;margin-top:8px }
+    .station-archive [data-panel=Shutter] { color:#C71920;border:2px solid #E42127 }
+    .station-archive [role=status]:not(:empty) { font-size:14px;margin-top:12px }
+    .station-archive h2 { margin:24px 0 8px;font-size:21px }
+    .station-archive p { margin:0 0 16px }
 </style>
 
 @code {
     [SupplyParameterFromQuery(Name = "station")] public string? StationName { get; set; }
+    [SupplyParameterFromQuery(Name = "lang")] public string? Lang { get; set; }
     private record Catalogue(string Station, string[] Media);
     private enum Panel { Postcards, Shutter, Films, Notes }
+    private ElementReference archive;
     private Panel panel;
-    private void Back() => panel = Panel.Postcards;
+    private Panel? focus;
+    private void Open(Panel target)
+    {
+        // The shutter is a native modal dialog and handles its own initial focus.
+        if (target != Panel.Shutter) focus = target == Panel.Postcards ? panel : Panel.Postcards;
+        panel = target;
+    }
+
+    private void Back() => Open(Panel.Postcards);
+    private void HandleKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape" && panel is Panel.Films or Panel.Notes) Back();
+    }
     private int stop, photo;
     private Station Current => Station.All[stop];
+    private string returnStation = Station.All[0].Slug;
+    private string TrainLink => $"/?ride=1&station={returnStation}&lang={T("en", "fr")}";
     private string[] media = [];
     private string[] photos = [Station.All[0].Card];
     private string status = "";
@@ -98,7 +133,7 @@
         : photos[photo] == $"puzzles/img/{Current.ShutterFile}" ? Current.ShutterCaption ?? Current.Name
         : photos[photo] switch
         {
-            "trails/ellezelles.jpg" => "Station platform",
+            "trails/ellezelles.jpg" => T("Station platform", "Le quai de la gare"),
             "trails/flobecq.jpg" => "Place de la Gare",
             "trails/ogy.jpg" => "Rue de la Station",
             "gallery/ellezelles.jpg" => "Environs de la Gare",
@@ -115,24 +150,37 @@
         stop = index < 0 ? 0 : index;
         photo = 0;
         var slugName = Current.Slug;
+        var known = media.Length != 0 ? media : PuzzleAssets.All.Select(card => card.Src);
         photos = new[] { Current.Card, $"trails/{slugName}.jpg" }
-            .Concat(media.Where(path => path.StartsWith($"puzzles/img/{slugName}-", StringComparison.Ordinal) ||
+            .Concat(known.Where(path => path.StartsWith($"puzzles/img/{slugName}-", StringComparison.Ordinal) ||
                                         path.StartsWith($"gallery/{slugName}.", StringComparison.Ordinal)))
             .Distinct().ToArray();
     }
 
-    protected override void OnParametersSet() => Choose(StationName);
+    protected override void OnParametersSet()
+    {
+        if (Lang is "en" or "fr") French = Lang == "fr";
+        Choose(StationName);
+    }
 
     private void Choose(string? slug)
     {
-        Back();
+        panel = Panel.Postcards;
+        focus = null;
         status = "";
         selection++;
         Select(slug);
+        returnStation = Current.Slug;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (focus is { } target)
+        {
+            focus = null;
+            try { await JS.InvokeVoidAsync("arHistorique.focus", archive, target.ToString()); }
+            catch (JSException) { }
+        }
         if (!firstRender) return;
         try
         {
@@ -141,7 +189,12 @@
             if (disposed) return;
             media = initial.Media;
             var displayed = photos[photo];
-            Select(selection == id && photo == 0 ? StationName ?? initial.Station : Current.Slug);
+            if (selection == id && photo == 0 && panel == Panel.Postcards)
+            {
+                Select(StationName ?? initial.Station);
+                returnStation = Current.Slug;
+            }
+            else Select(Current.Slug);
             photo = Math.Max(0, Array.IndexOf(photos, displayed));
             StateHasChanged();
         }
@@ -157,29 +210,38 @@
         if (uri == Navigation.Uri) Choose(slugName);
         else Navigation.NavigateTo(uri, replace: true);
         try { await JS.InvokeVoidAsync("arHistorique.remember", slugName); }
-        catch (JSException) { status = "This selection will only last for this visit."; }
+        catch (JSException) { status = T("This selection will only last for this visit.", "Ce choix ne sera conservé que pour cette visite."); }
     }
 
     private async Task Nearest()
     {
+        if (locating)
+        {
+            selection++;
+            status = "";
+            try { await JS.InvokeVoidAsync("arHistorique.stop"); }
+            catch (JSException) { }
+            return;
+        }
         locating = true;
         var id = ++selection;
-        status = "Checking once. Your location stays on this device.";
+        status = T("Checking once. Your location stays on this device.", "Localisation ponctuelle. Votre position reste sur cet appareil.");
         try
         {
             var fix = await JS.InvokeAsync<double[]?>("arHistorique.position");
             if (disposed || id != selection || panel != Panel.Postcards) return;
             if (fix is not [var lat, var lon, var accuracy] || accuracy > 350)
             {
-                status = "Location unavailable or uncertain. Choose a station above.";
+                status = T("Location unavailable or uncertain. Choose a station above.", "Position indisponible ou imprécise. Choisissez une gare ci-dessus.");
                 return;
             }
             var nearest = Station.All.Select(s => (Site:s, Metres:Distance(lat, lon, s))).MinBy(x => x.Metres);
             Select(nearest.Site.Slug);
             string distance = nearest.Metres >= 1000 ? $"{nearest.Metres / 1000:F1} km" : $"{nearest.Metres:F0} m";
-            status = $"Nearest stop · {nearest.Site.Name} · about {distance} away in a straight line.";
+            status = T($"Nearest stop · {nearest.Site.Name} · about {distance} away in a straight line.",
+                $"Gare la plus proche · {nearest.Site.Name} · à environ {distance.Replace('.', ',')} à vol d’oiseau.");
         }
-        catch (JSException) { status = "Choose a station above."; }
+        catch (JSException) { if (!disposed && id == selection) status = T("Choose a station above.", "Choisissez une gare ci-dessus."); }
         finally { locating = false; }
     }
 

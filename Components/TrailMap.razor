@@ -1,19 +1,20 @@
-<div class="atlas @(Overview ? "overview" : "")">
-    <canvas id="cab" aria-label="View from the train on Line 87"></canvas>
-    <canvas id="rail" aria-label="Illustrated map of the Line 87 trail"></canvas>
-    <nav aria-label="Stations">
-        @for (int i = 0; i < Pages.Home.Stations.Length; i++)
+<div class="atlas @Mode">
+    <canvas id="cab" aria-label="@T("View from the train on Line 87","Vue depuis le train de la ligne 87")"></canvas>
+    <canvas id="explore" aria-label="@T("Nearby stops. Drag to turn, pinch to zoom, tap a station to visit.", "Arrêts proches. Faites glisser pour tourner, pincez pour zoomer et touchez une gare pour la visiter.")"></canvas>
+    <canvas id="rail" aria-label="@T("Illustrated map of the Line 87 trail","Carte illustrée de la ligne 87")"></canvas>
+    <nav aria-label="@T("Stations","Gares")">
+        @for (int i = 0; i < Station.All.Length; i++)
         {
             var index = i;
             <button aria-pressed="@(Selected == i ? "true" : "false")" @onclick="() => OnSelect.InvokeAsync(index)">
-                @Pages.Home.Stations[i].Name
+                @Station.All[i].Name
             </button>
         }
     </nav>
 </div>
 
 @code {
-    [Parameter] public bool Overview { get; set; }
+    [Parameter] public string Mode { get; set; } = "cab";
     [Parameter] public int Selected { get; set; }
     [Parameter] public EventCallback<int> OnSelect { get; set; }
 }

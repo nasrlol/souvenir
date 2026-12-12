@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Les lignes du souvenir",
+  "short_name": "Lignes L87",
+  "lang": "fr",
+  "description": "Parcourez la ligne 87, écoutez Gaston et collectionnez les cartes postales des gares.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFDF2",
+  "theme_color": "#FFFDF2",
+  "icons": [
+    { "src": "lines/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "lines/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "lines/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

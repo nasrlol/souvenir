@@ -1,0 +1,74 @@
+@using Microsoft.Maui.ApplicationModel
+@using Microsoft.Maui.Devices.Sensors
+@using Microsoft.Maui.Media
+@inject IJSRuntime JS
+@implements IDisposable
+
+@if (devices != null)
+{
+    <App />
+}
+
+@code {
+    private DotNetObjectReference<MobileShell>? devices;
+    private CancellationTokenSource? speech;
+    private CancellationTokenSource? location;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        devices = DotNetObjectReference.Create(this);
+        try { await JS.InvokeVoidAsync("connectPhone", devices); }
+        catch (JSException ex) { System.Diagnostics.Debug.WriteLine(ex); }
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task<object?> Locate()
+    {
+        using var request = new CancellationTokenSource();
+        location?.Cancel();
+        location = request;
+        try
+        {
+            var permission = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+            if (permission != PermissionStatus.Granted || request.IsCancellationRequested)
+                return null;
+
+            var fix = await Geolocation.Default.GetLocationAsync(
+                new GeolocationRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(15)), request.Token);
+            return fix is null ? null : new { latitude = fix.Latitude, longitude = fix.Longitude, accuracy = fix.Accuracy ?? 9999 };
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.GetType().Name); return null; }
+        finally { if (location == request) location = null; }
+    }
+
+    [JSInvokable] public void StopLocation() => location?.Cancel();
+    [JSInvokable] public void StopSpeech() => speech?.Cancel();
+
+    [JSInvokable]
+    public async Task<bool> Speak(string text, string language)
+    {
+        using var request = new CancellationTokenSource();
+        speech?.Cancel();
+        speech = request;
+        try
+        {
+            var locales = await TextToSpeech.Default.GetLocalesAsync();
+            var prefix = language.StartsWith("fr", StringComparison.OrdinalIgnoreCase) ? "fr" : "en";
+            var locale = locales.FirstOrDefault(l => l.Language.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            if (locale == null || request.IsCancellationRequested) return false;
+            await TextToSpeech.Default.SpeakAsync(text, new SpeechOptions { Locale = locale }, request.Token);
+            return true;
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.GetType().Name); return false; }
+        finally { if (speech == request) speech = null; }
+    }
+
+    public void Dispose()
+    {
+        StopLocation();
+        StopSpeech();
+        devices?.Dispose();
+    }
+}

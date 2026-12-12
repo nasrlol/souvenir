@@ -1,127 +1,100 @@
-// A forward view over the boiler. Distances are in model units from the cab.
-// Draw far to near so the jacket and fittings occlude the running boards.
-export function drawCab(ctx, w, h, time, moving) {
-    if (!w || !h) return;
-    const t = time / 1000;
-    const focal = Math.min(h * .72, w * 1.06);
-    const scale = focal / 390;
-    const horizon = h * .34;
-    const lens = h * .69;
-    const eye = 4.2;
-    const bob = moving ? Math.sin(t * 15) * scale * .85 : 0;
-    const project = (x, y, z) => [w / 2 + x * focal / z, horizon + (eye - y) * lens / z + bob];
-    function path(points, color, width = 0) {
-        ctx.beginPath();
-        for (const point of points) ctx.lineTo(...point);
-        if (width) {
-            ctx.lineWidth = width * scale;
-            ctx.strokeStyle = color;
-            ctx.stroke();
-        } else {
-            ctx.closePath();
-            ctx.fillStyle = color;
-            ctx.fill();
-        }
-    }
-    function finish(x, y, z, radius, shades) {
-        const [cx] = project(x, y, z);
-        const r = radius * focal / z;
-        const gradient = ctx.createLinearGradient(cx - r, 0, cx + r, 0);
-        for (const [stop, color] of shades) gradient.addColorStop(stop, color);
-        return gradient;
-    }
-    const brass = [[0,'#805031'],[.12,'#dc9c4a'],[.28,'#fff0aa'],[.42,'#edbb63'],[.72,'#b16931'],[.92,'#ffcb71'],[1,'#774127']];
-    const steel = [[0,'#142124'],[.16,'#3f5054'],[.3,'#627274'],[.46,'#344449'],[.8,'#102022'],[1,'#324044']];
-    const enamel = [[0,'#143734'],[.08,'#265c52'],[.25,'#4e8e75'],[.42,'#31715e'],[.7,'#18483e'],[.95,'#0d2f2c'],[1,'#152e2a']];
-    const near = 2.5, far = 5.15;
-    function arch(z, radius) {
-        const points = [];
-        for (let i = 0; i <= 32; i++) {
-            const angle = Math.PI * i / 32;
-            points.push(project(-Math.cos(angle) * radius, Math.sin(angle) * radius, z));
-        }
-        return points;
-    }
-    function hoop(z, thickness, radius, material) {
-        path([...arch(z, radius), ...arch(z - thickness, radius).reverse()], finish(0, 0, z, radius, material));
-    }
-    // A circular rim in the horizontal plane, seen from above.
-    function rim(y, z, radius) {
-        const points = [];
-        for (let i = 0; i <= 32; i++) {
-            const angle = 2 * Math.PI * i / 32;
-            points.push(project(radius * Math.cos(angle), y, z + radius * Math.sin(angle)));
-        }
-        return points;
-    }
-    function pipe(z, y, r, top, upper, material) {
-        const base = rim(y, z, r), lip = rim(top, z, upper);
-        path([...base.slice(16), ...lip.slice(16).reverse()], finish(0, y, z, Math.max(r, upper), material));
-        path(lip, finish(0, y, z, upper, material));
-    }
+import { surface } from "./scenery.js";
 
-    ctx.save();
-    ctx.lineJoin = ctx.lineCap = 'round';
-    for (const s of [-1, 1]) {
-        path([project(s * .75, .1, far), project(s * 1.58, .1, far),
-              project(s * 1.58, .1, near), project(s * .75, .1, near)], '#233635');
-        for (let z = far; z > near; z -= .16) {
-            path([project(s * .9, .1, z), project(s * 1.56, .1, z)], '#42534e', 1);
-        }
-        path([project(s * 1.58, .1, far),project(s * 1.58, .1, near)], '#853c2e', 6);
-        path([project(s * 1.58, .12, far),project(s * 1.58, .12, near)], '#e88e57', 1.7);
+async function loadBoiler() {
+    const url = new URL("../train/boiler.png", import.meta.url);
+    if (typeof createImageBitmap === "undefined") {
+        const image = new Image();
+        image.src = url.href;
+        await image.decode();
+        return image;
     }
+    const response = await fetch(url);
+    if (!response.ok) throw Error(response.statusText);
+    return createImageBitmap(await response.blob());
+}
 
-    hoop(far, far - near, 1.06, enamel);
-    hoop(far, .55, 1.07, steel);
-    for (const z of [4.65, 3.99, 3.35]) {
-        hoop(z, .093, 1.09, steel);
-        hoop(z, .05, 1.095, brass);
-        path(arch(z, 1.095), '#ffe7a9', .85);
-        const rivets = arch(z - .035, 1.096);
-        for (let i = 2; i < 32; i += 4) {
-            const [x,y] = rivets[i];
-            ctx.fillStyle = '#724621';
-            ctx.beginPath();
-            ctx.arc(x, y, scale * 1.25, 0, Math.PI * 2);
-            ctx.fill();
-        }
+// Match the silhouette of the Blender render during loading or if offline.
+function paintFallback(c) {
+    c.scale(c.canvas.width / 310, c.canvas.height / 200);
+    const jacket = c.createLinearGradient(64, 0, 246, 0);
+    for (const [at, color] of [[0,"#102d28"],[.28,"#517c68"],[.52,"#28594d"],[1,"#112b25"]]) {
+        jacket.addColorStop(at, color);
     }
+    c.fillStyle = "#18362e";
+    c.beginPath();
+    c.moveTo(77, 114); c.lineTo(233, 114); c.lineTo(280, 200); c.lineTo(30, 200);
+    c.fill();
+    c.fillStyle = "#252929";
+    c.fillRect(139, 10, 32, 54);
+    c.fillStyle = "#b47638";
+    c.fillRect(134, 9, 42, 8);
+    c.strokeStyle = "#c19352";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(0, 200); c.lineTo(84, 80);
+    c.moveTo(310, 200); c.lineTo(226, 80);
+    c.stroke();
+    c.fillStyle = jacket;
+    c.beginPath();
+    c.moveTo(63, 200); c.lineTo(111, 77);
+    c.bezierCurveTo(120, 45, 190, 45, 199, 77);
+    c.lineTo(247, 200); c.fill();
+    for (const y of [81, 132, 181]) {
+        const r = 43 + (y - 80) * .38;
+        c.beginPath();
+        c.ellipse(155, y + 20, r, 30, 0, Math.PI, 2 * Math.PI);
+        c.stroke();
+    }
+}
 
-    const stack = 4.92;
-    pipe(stack, 1.025, .32, 1.16, .2, steel);
-    pipe(stack, 1.15, .205, 1.66, .22, steel);
-    pipe(stack, 1.58, .235, 1.65, .235, brass);
-    pipe(stack, 1.65, .22, 1.89, .325, steel);
-    pipe(stack, 1.89, .345, 1.97, .345, brass);
-    path(rim(1.97, stack, .29), '#101d20');
-    const [cx, cy] = project(0, 1.97, stack);
-    for (let i = 0; i < 7; i++) {
-        const age = ((t * (moving ? .78 : .39) + i / 7) % 1);
-        const x = cx + age * (26 + Math.sin(t * 2 - age * 4) * 17) * scale;
-        const y = cy - age * (moving ? 106 : 76) * scale;
-        const radius = (8 + 34 * age) * scale;
-        const puff = ctx.createRadialGradient(x, y, radius * .4, x, y, radius);
-        puff.addColorStop(0, 'rgba(255,251,225,' + .46 * (1 - age) + ')');
-        puff.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = puff;
-        ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
-    }
+// One decode and one scaled foreground per viewport. Only steam and suspension
+// change during a ride. Pixel-aligned blits avoid resampling the boiler at speed.
+export function createCabLayer(invalidate = () => {}) {
+    let image, layer;
+    loadBoiler().then(result => {
+        image = result;
+        layer = null;
+        invalidate();
+    }, () => { /* Keep the painted boiler if fetching or decoding fails. */ });
 
-    // Brass steam dome and handrails.
-    pipe(4.18, 1.01, .31, 1.12, .255, steel);
-    pipe(4.18, 1.12, .24, 1.32, .24, brass);
-    pipe(4.18, 1.32, .24, 1.4, .16, brass);
-    for (const s of [-1,1]) {
-        for (const z of [5,4.4,3.8,3.2]) {
-            const post = [project(s * 1.37,.1,z), project(s * 1.37,.87,z)];
-            path(post,'#1b2b29', 5);
-            path(post,'#ac773e', 2);
+    const steam = surface(96, 96);
+    const c = steam.getContext("2d");
+    const gradient = c.createRadialGradient(48, 48, 4, 48, 48, 48);
+    gradient.addColorStop(0, "#fffaec");
+    gradient.addColorStop(.42, "#fffdf2b3");
+    gradient.addColorStop(1, "#ffffff00");
+    c.fillStyle = gradient;
+    c.fillRect(0, 0, 96, 96);
+
+    return function drawCab(ctx, w, h, ratio, time, moving) {
+        const width = Math.max(1, Math.round(Math.min(w * .96, h * .7) * ratio));
+        if (layer?.width !== width) {
+            layer = surface(width, Math.max(1, Math.round(width * 720 / 1116)));
+            const paint = layer.getContext("2d");
+            if (image) {
+                paint.imageSmoothingQuality = "high";
+                paint.drawImage(image, 0, 0, width, layer.height);
+            } else paintFallback(paint);
         }
-        const rail = y => [project(s * 1.37,y,5), project(s * 1.37,y,near)];
-        path(rail(.87),'#563a27', 8);
-        path(rail(.88),'#d49649', 5.5);
-        path(rail(.9),'#ffedaa', 1.9);
-    }
-    ctx.restore();
+        const t = time / 1000;
+        const scale = width / 350;
+        const bob = moving ? Math.round((Math.sin(t * 15) + .4 * Math.sin(t * 7)) * scale) : 0;
+        const left = Math.round((ctx.canvas.width - width) / 2);
+        const top = ctx.canvas.height - layer.height + Math.ceil(2 * scale) + bob;
+
+        ctx.save();
+        ctx.resetTransform();
+        ctx.drawImage(layer, left, top);
+        // The chimney mouth is centred 36px from the top of the 1116 x 720 render.
+        const cx = left + width * .5, cy = top + layer.height * .05;
+        for (let i = 0; i < 8; i++) {
+            const age = (t * (moving ? .83 : .42) + i / 8) % 1;
+            const x = cx + age * (42 + Math.sin(t * 2 - age * 4) * 18) * scale;
+            const y = cy - age * (moving ? 128 : 85) * scale;
+            const r = (17 + 47 * age) * scale;
+            ctx.globalAlpha = .52 * (1 - age);
+            ctx.drawImage(steam, x - r, y - r, 2 * r, 2 * r);
+        }
+        ctx.restore();
+    };
 }

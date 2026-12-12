@@ -2,215 +2,217 @@
 @using souvenir.Puzzles
 @using souvenir.Puzzles.Content
 @using souvenir.Puzzles.Contracts
-@inject HttpClient Http
-@inject IJSRuntime JS
-@implements IAsyncDisposable
 
-<PageTitle>Line 87 · Lignes du Souvenir</PageTitle>
-<main class="journey @(playing ? "playing" : "")">
-    <header class="mast">
-        <strong><b>87</b> Lignes du Souvenir</strong>
+<PageTitle>Les lignes du souvenir · L87</PageTitle>
+<main lang="@T("en", "fr")" class="journey @(playing ? "playing" : "")" @onkeydown="KeyDown">
+    <header class="mast" hidden="@(!boarded)" inert="@hasSheet" aria-hidden="@(hasSheet ? "true" : null)">
         @if (playing)
         {
-            <span>@fragments.Count / 3 fragments</span>
+            <strong><img src="l87.svg" alt="L87" width="39" /> @current.Name</strong>
+            <span>@(bonus ? T($"{earned.Count} / 8 stamps", $"{earned.Count} / 8 cachets") : $"{fragments.Count} / 3 fragments")</span>
         }
         else
         {
-            <button disabled="@(map == null)" @onclick="ShowFamily">Family · @(fragments.Count + (finished ? 1 : 0))/4</button>
+            <button class="line" aria-label="@T("Choose a line or station","Choisir une ligne ou une gare")" @onclick="() => Show(Panel.Lines)">
+                <img src="lines/logo.png" alt="Les lignes du souvenir" /><span aria-hidden="true">⌄</span>
+            </button>
+            <button class="album" @onclick="() => Show(Panel.Book)">
+                <RailIcon Name="stamp"/>@T("Stamp book","Cachets") · @earned.Count/8
+            </button>
         }
     </header>
-    <FamilyBoard @ref="family" OnPlayer="Restore" />
-    <section hidden="@playing" class="ride">
-        <div class="viewport">
-            <TrailMap Selected="stop" OnSelect="Travel" Overview="overview" />
-            <div class="controls">
-                <button aria-pressed="@overview.ToString().ToLowerInvariant()" @onclick="ToggleView">@(overview ? "Cab view" : "Route map")</button>
-                <button disabled="@(map is null)" aria-pressed="@tracking.ToString().ToLowerInvariant()" @onclick="Locate">@(tracking ? "Stop GPS" : "◎  Locate me")</button>
+    <FamilyBoard @ref="family" OnPlayer="RestoreTurn" />
+    @switch (panel)
+    {
+        case Panel.Shutter:
+            <TimeShutter Stop="stop" OnClose="Close" OnHistory="() => History(StationHistory.Mode.Street)" />
+            break;
+        case Panel.History:
+            <StationHistory Stop="stop" InitialMode="historyMode" OnClose="Close" OnShutter="() => Show(Panel.Shutter)" />
+            break;
+        case Panel.Book:
+            <StampBook Earned="earned.ToArray()" OnClose="Close" />
+            break;
+        case Panel.Films:
+            <StationFilms Stop="stop" OnClose="Close" />
+            break;
+        case Panel.Notes:
+            <HistoryNotes Stop="stop" OnClose="Close" OnViews="() => History(StationHistory.Mode.Street)" />
+            break;
+        case Panel.Lines:
+            <LinePicker Selected="stop" Reverse="reverse" Earned="earned.Count" Route="route" Boarded="boarded"
+                        OnSelect="Board" OnFamily="ShowFamily" OnLanguage="ChangeLanguage" OnClose="Close" />
+            break;
+    }
+    <section hidden="@(playing || !boarded)" inert="@hasSheet" aria-hidden="@(hasSheet ? "true" : null)" class="ride">
+        @if (turn.Count > 1 && !manual)
+        {
+            <div class="turn" role="group" aria-label="@T("Pass the phone", "Passer le téléphone")">
+                <button class="who" @onclick="ShowFamily" aria-live="polite"><RailIcon Name="family"/><bdi>@turn.Name</bdi></button>
+                <button class="pass" disabled="@passing" @onclick="Pass">@T("Pass to","Au tour de") <bdi>@turn.Next</bdi> →</button>
             </div>
-            @if (!overview)
+        }
+        <div class="viewport">
+            <TrailMap Selected="stop" OnSelect="VisitStation" Mode="@view" />
+            <div class="controls">
+                <button aria-pressed="@(view == "overview" ? "true" : "false")" disabled="@(!loaded)" @onclick='() => View("overview")'>
+                    <RailIcon Name="map" /> @(view == "overview" ? T("Cab view","Cabine") : T("Route map","Carte"))
+                </button>
+                <button aria-pressed="@(view == "explore" ? "true" : "false")" disabled="@(!loaded)" @onclick='() => View("explore")'>
+                    <RailIcon Name="compass" /> @(view == "explore" ? T("Cab view","Cabine") : T("Explore","Explorer"))
+                </button>
+                @if (manual)
+                {
+                    <button class="exit-demo" @onclick="EndDemo">@T("Exit demo", "Quitter la démo")</button>
+                }
+                else
+                {
+                    <button disabled="@(!loaded)" aria-pressed="@tracking.ToString().ToLowerInvariant()" @onclick="Locate" aria-label="@(tracking ? T("Stop GPS","Arrêt GPS") : T("Locate me","Position"))">
+                        <RailIcon Name="gps" /> <span>@(tracking ? T("Stop GPS","Arrêt GPS") : T("Locate me","Position"))</span>
+                    </button>
+                }
+            </div>
+            @if (view == "cab")
             {
-                <button class="pin" @onclick="() => OpenStation()">@current.Name <span>›</span></button>
+                <span class="in-motion">@T("Riding to", "Direction") @current.Name</span>
+                <button class="sound" @onclick="ToggleSound" aria-label="@T("Train sounds", "Sons du train")" aria-pressed="@sound.ToString().ToLowerInvariant()" title="@T("Train sounds", "Sons du train")">
+                    <RailIcon Name="@(sound ? "volume" : "muted")" />
+                </button>
             }
-            <div class="status" role="status">@status</div>
-        </div>
-        <article class="story">
-            <div class="portrait"><img class="@(speaking ? "talk" : "")" src="gaston/@(current.Pose).png" alt="Gaston, your railway guide" /></div>
-            <div class="copy">
-                <small>Gaston · Stop 0@(stop+1)</small>
-                <h2>@current.Name</h2>
-                <p>@current.Story</p>
-                <div class="actions">
-                    <button @onclick="Speak">@(speaking ? "■  Stop" : "▶  Hear Gaston")</button>
-                    @if (stop < 3)
+            @if (view != "overview" && (!manual || atStation))
+            {
+                <div class="time-tools">
+                    @if (StationViews.All[current.Slug].HasModel)
                     {
-                        <button class="primary" @onclick="() => Open(false)">@(Done ? "View fragment" : "Play puzzle") →</button>
+                        <button class="model" @onclick="() => History(StationHistory.Mode.Model)"><RailIcon Name="cube" />@T("3D station","Gare 3D")</button>
                     }
-                    @if (stop == 2 && fragments.Count == 3)
+                    <button class="compare" @onclick="() => History(StationHistory.Mode.Street)"><RailIcon Name="compare" />@T("Compare","Comparer")</button>
+                    @if (current.ShutterFile != null)
                     {
-                        <button class="primary" @onclick="() => Open(true)">@(finished ? "View postcard" : "Play finale") →</button>
-                    }
-                    @if (stop < 3)
-                    {
-                        <button class="onward" @onclick="() => Travel(stop+1)">Ride to @Stations[stop+1].Name →</button>
-                    }
-                    @if (stop == 3)
-                    {
-                        <button class="primary" @onclick="() => Travel(Next)">Return to @Stations[Next].Name →</button>
+                        <button class="lens" aria-label="@T("Time shutter","Hier et aujourd’hui")" @onclick="() => Show(Panel.Shutter)"><RailIcon Name="camera" /></button>
                     }
                 </div>
+            }
+            @if (!loaded)
+            {
+                <div class="backup"><img src="@current.Card" alt="@current.Caption"/></div>
+            }
+        </div>
+        <div class="status" role="status">@status</div>
+        @if (manual)
+        {
+            <DriverPanel @ref="driver" Stop="stop" AtStation="atStation" OnSpeed="Drive" OnEnd="EndDemo" OnSpeak="Speak" Speaking="speaking" />
+        }
+        else
+        {
+            <article class="story">
+                <div class="station">
+                    <button class="postcard" aria-label="@T($"Open {current.Name} history and postcards", $"Histoire et cartes de {current.Name}")" @onclick="() => Show(Panel.Notes)">
+                        <img src="@current.Card" alt="@current.Caption" />
+                    </button>
+                    <div class="place">
+                        <small>@(tracking ? T("Nearest stop","Arrêt proche") : AtEnd ? T("Trail end","Terminus") : T($"Stop 0{Order+1}", $"Arrêt 0{Order+1}")) · L87</small>
+                        <h1>@current.Name</h1>
+                    </div>
+                    <button class="listen" @onclick="Speak" disabled="@(speech == null)" aria-pressed="@speaking.ToString().ToLowerInvariant()" aria-label="@(speaking ? T("Stop story","Arrêter le récit") : T("Listen to Gaston","Écouter Gaston"))">
+                        <img src="gaston/portrait.png" alt="Gaston"/>
+                        <RailIcon Name="@(speaking ? "pause" : "play")"/>
+                    </button>
+                </div>
+                <div class="narration">
+                    <button class="script" aria-expanded="@transcript.ToString().ToLowerInvariant()" @onclick="() => transcript=!transcript">
+                        <span>Gaston · @T("Synthetic voice","Voix de synthèse")</span> <b>@(transcript ? T("Hide text","Masquer") : T("Read story","Lire le récit"))</b>
+                    </button>
+                    <button class="lang" aria-label="@T($"Change narration language, currently {(french ? "French" : "English")}", $"Changer la langue du récit, actuellement en {(french ? "français" : "anglais")}")" @onclick="SwitchVoice">@(french ? "FR" : "EN") ⇄</button>
+                </div>
+                @if (transcript)
+                {
+                    <p lang="@(french ? "fr" : "en")">@SpokenText</p>
+                }
+                <div class="actions">
+                    @if (stop == 2 && fragments.Count == 3)
+                    {
+                        <button class="primary" @onclick="() => Show(Panel.Finale)">@(finished ? T("View postcard","Voir la carte") : T("Play finale","Finale")) →</button>
+                    }
+                    @if (stop < 3)
+                    {
+                        <button class="@(Done ? "extra" : "primary")" @onclick="() => Show(Panel.Puzzle)">@(Done ? T("View fragment","Voir le fragment") : T("Play puzzle","Jouer")) →</button>
+                    }
+                    <button class="@(stop==3 ? "primary" : "extra")" @onclick="() => Show(Panel.Bonus)">@(earned.Contains(current.BonusId) ? "✓ " : "")@current.BonusTitle</button>
+                </div>
+            </article>
+            <div class="travel">
+                <button aria-label="@T("Previous station","Gare précédente")" disabled="@(Order==0)" @onclick="() => Travel(stop-Step)">←</button>
+                <div class="stops" role="group" aria-label="@T("Station progress","Étapes du voyage")">
+                    @for (int i=0; i<Stations.Length; i++)
+                    {
+                        var n=reverse ? Stations.Length-1-i : i;
+                        <button aria-current="@(n==stop ? "step" : null)" class="@(n==stop ? "here" : "")" aria-label="@T("Visit","Visiter") @Stations[n].Name" @onclick="() => Travel(n)"></button>
+                    }
+                </div>
+                <button class="onward" @onclick="() => Travel(Following)">@T("Ride to","Vers") @Stations[Following].Name →</button>
             </div>
-        </article>
-        <details><summary>Route &amp; sources</summary>
-            <p>The train follows the <a href="https://ravel.wallonie.be/home/itineraires/local/ligne-87---ravel-du-pays-des-collines.html">Wallonia RAVeL trail</a>. Stops are approximate. Lessines marks the trail end. The landscape is illustrated. GPS stays on this device.</p>
-            <p>Gaston is fictional. His stories draw on the original postcards, the <a href="https://www.silly.be/loisirs-tourisme/tourisme/patrimoine/ancien-pont-du-chemin-de-fer/">municipal railway history</a>, <a href="https://tassignon.be/trains/PDF/EnLignes_087.pdf#page=65">En Lignes</a> <a href="https://fr.wikipedia.org/wiki/Gare_de_Flobecq">Flobecq station history</a> and <a href="https://fr.wikipedia.org/wiki/Gare_de_Lessines">Lessines station history</a>.</p>
-        </details>
+        }
+        <nav class="dock" aria-label="Collection">
+            <button @onclick="() => Show(Panel.Lines)"><RailIcon Name="line"/>@T("Lines","Lignes")</button>
+            @if (!manual)
+            {
+                <button class="drive" disabled="@(!loaded)" @onclick="StartDemo" aria-label="@T("Manual driving","Conduite manuelle")"><RailIcon Name="compass"/>@T("Drive","Conduire")</button>
+            }
+            <button @onclick="() => Show(Panel.Films)"><RailIcon Name="film"/>Films</button>
+            <button @onclick="ShowFamily"><RailIcon Name="family"/>@T("Family","Famille")</button>
+            <button @onclick="() => Show(Panel.Notes)"><RailIcon Name="book"/>@T("History","Histoire")</button>
+        </nav>
     </section>
     @if (playing)
     {
-        <div class="toolbar"><button @onclick="Close">← Back to train</button><strong>@current.Name</strong></div>
-        @if (finale)
+        <div class="toolbar"><button @onclick="Close">← @T("Back to train","Retour au train")</button><strong>@(turn.Count > 1 ? turn.Name : T("Station game","Jeu de gare"))</strong></div>
+        @if (bonus)
+        {
+            <ArchivePuzzle Stop="stop" Completed="earned.Contains(current.BonusId)" OnSolved="Stamp" OnClose="Close" OnPass="Pass" NextPlayer="@turn.Next" />
+        }
+        else if (finale)
         {
             <FinalePuzzle AlreadyCompleted="finished" CollectedFragmentIds="fragments" OnCompleted="Finish" OnReadyToContinue="Ready" />
         }
         else if (stop == 0)
         {
-            <EllezellesPuzzle AlreadyCompleted="Done" CollectedFragmentIds="fragments" OnCompleted="Collect" OnReadyToContinue="Ready" />
+            <EllezellesPuzzle Eyebrow="@T($"Stop {Order+1} · Discover", $"Arrêt {Order+1} · Découvrir")" AlreadyCompleted="Done" CollectedFragmentIds="fragments" OnCompleted="Collect" OnReadyToContinue="Ready" />
         }
         else if (stop == 1)
         {
-            <FlobecqPuzzle AlreadyCompleted="Done" CollectedFragmentIds="fragments" OnCompleted="Collect" OnReadyToContinue="Ready" />
+            <FlobecqPuzzle Eyebrow="@T($"Stop {Order+1} · Explore", $"Arrêt {Order+1} · Explorer")" AlreadyCompleted="Done" CollectedFragmentIds="fragments" OnCompleted="Collect" OnReadyToContinue="Ready" />
         }
         else
         {
-            <OgyPuzzle AlreadyCompleted="Done" CollectedFragmentIds="fragments" OnCompleted="Collect" OnReadyToContinue="Ready" />
+            <OgyPuzzle Eyebrow="@T($"Stop {Order+1} · Remember", $"Arrêt {Order+1} · Se souvenir")" AlreadyCompleted="Done" CollectedFragmentIds="fragments" OnCompleted="Collect" OnReadyToContinue="Ready" />
         }
-        @if (ready)
+        @if (ready && !bonus)
         {
-            <div class="reward">
+            <div class="reward" tabindex="-1">
+                @if (turn.Count > 1)
+                {
+                    <button class="pass" disabled="@passing" @onclick="Pass">@T("Pass to", "Au tour de") <bdi>@turn.Next</bdi> →</button>
+                }
                 @if (finale)
                 {
-                    <h2>Ogy comes to life</h2>
-                    <video controls playsinline muted src="trails/ogy.mp4" poster="puzzles/img/ogy-1-vue-du-chemin-de-fer.jpg"></video>
-                    <p>An animated interpretation of the postcard.</p>
-                    <button class="primary" @onclick="() => Travel(3)">Continue to Lessines →</button>
+                    <h2>@T("Ogy comes to life","Ogy reprend vie")</h2>
+                    <video controls playsinline preload="metadata" poster="puzzles/img/ogy-1-vue-du-chemin-de-fer.jpg" aria-label="@T("Ogy film reconstruction","Reconstitution filmée d’Ogy")">
+                        <source src="films/original-ogy.mp4" type='video/mp4; codecs="avc1.64001f, mp4a.40.2"' />
+                        <source src="films/original-ogy.webm" type="video/webm" />
+                    </video>
+                    <p>@T("A reconstruction of the view in your postcard.","Une reconstitution de la scène de votre carte postale.")</p>
+                    <button class="primary" @onclick="() => Travel(reverse ? 0 : 3)">@T("Continue to","Continuer vers") @(reverse ? "Ellezelles" : "Lessines") →</button>
                 }
                 else if (stop == 2 && fragments.Count == 3)
                 {
-                    <button class="primary" @onclick="() => Open(true)">Play the Ogy finale →</button>
+                    <button class="primary" @onclick="() => Show(Panel.Finale)">@T("Play the Ogy finale","Jouer la finale d’Ogy") →</button>
                 }
                 else
                 {
-                    <button class="primary" @onclick="() => Travel(Next)">Ride to @Stations[Next].Name →</button>
+                    <button class="primary" @onclick="() => Travel(Next)">@T("Ride to","Vers") @Stations[Next].Name →</button>
                 }
             </div>
         }
     }
 </main>
-
-@code {
-    internal record Station(string Name, string Pose, string Story);
-    internal static readonly Station[] Stations = [
-        new("Ellezelles", "greeting", "Tickets, please! I’m Gaston. On 1 September 1882, the railway from Flobecq reached Ellezelles. Look at this postcard, stamped in 1906. If you could step inside it, how would you get to the station?"),
-        new("Flobecq", "pointing", "On 5 June 1882, a train from Lessines could bring you this far. For nearly three months, the rails in service ended here. Later, travellers could change for a local tram. Imagine the bustle outside the Hôtel National!"),
-        new("Ogy", "remembering", "“Tout le monde descend!” Everyone off! That’s what the postcard says. But the line carried on through Ghoy towards Lessines. Let’s follow the rails through the mist and see who stayed behind."),
-        new("Lessines", "watch", "Here we are at the Lessines end of the trail. The old railway has a new timetable now. You set the pace, on foot or by bicycle. From here the route meets the Dendre trail, near the Hôpital Notre-Dame à la Rose.")
-    ];
-    private FamilyBoard? family;
-    private async Task ShowFamily()
-    {
-        await Run("pause");
-        if (family != null) await family.Show();
-    }
-    private void Restore(string[] saved)
-    {
-        fragments.Clear();
-        fragments.UnionWith(PuzzleIds.FragmentsInOrder.Intersect(saved));
-        finished = fragments.Count == 3 && saved.Contains(PuzzleIds.FinalePuzzle);
-    }
-    private bool overview;
-    private async Task ToggleView()
-    {
-        overview = !overview;
-        await Run("view", overview);
-    }
-    private Task OpenStation() => stop == 3 ? Travel(Next) : Open(stop == 2 && fragments.Count == 3);
-    private int stop;
-    private Station current => Stations[stop];
-    private readonly HashSet<string> fragments = [];
-    private bool Done => stop < 3 && fragments.Contains(PuzzleIds.FragmentsInOrder[stop]);
-    private int Next => Enumerable.Range(0,3).FirstOrDefault(i => !fragments.Contains(PuzzleIds.FragmentsInOrder[i]), 2);
-    private bool playing, ready, finale, finished, speaking, tracking;
-    private string status = "";
-    private TrailRoute? route;
-    [JSInvokable] public float[] Snap(double latitude, double longitude) => route!.Nearest(latitude, longitude);
-    private IJSObjectReference? map;
-    private DotNetObjectReference<Home>? self;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-        try
-        {
-            route = GpxParser.ReadTrack(await Http.GetStringAsync("trails/trails.gpx"));
-            map = await JS.InvokeAsync<IJSObjectReference>("import", "./js/journey.js");
-            self = DotNetObjectReference.Create(this);
-            var saved = await map.InvokeAsync<string[]>("start", self, route.Geometry,
-                route.Nearest(50.7375, 3.74694)[0], route.Nearest(50.72233, 3.78384)[0]);
-            Restore(saved);
-        }
-        catch (Exception ex) { Console.Error.WriteLine(ex); overview = true; status = "Map unavailable. Select a station below."; }
-        StateHasChanged();
-    }
-
-    private async Task Run(string method, params object?[] args)
-    {
-        try { if (map != null) await map.InvokeVoidAsync(method, args); }
-        catch (JSException ex) { Console.Error.WriteLine(ex); status = "This feature is unavailable in your browser."; }
-    }
-    private Task Locate() => Run("locate", !tracking);
-    private Task Speak() => Run("speak", speaking ? "" : current.Story);
-    [JSInvokable] public void Voice(bool active, string? error)
-    {
-        speaking = active;
-        if (error != null) status = error;
-        StateHasChanged();
-    }
-    [JSInvokable] public void Position(bool active, string message, int index)
-    {
-        tracking = active;
-        status = message;
-        if (active && !playing && index >= 0) stop = index;
-        StateHasChanged();
-    }
-    private async Task Travel(int index)
-    {
-        playing = overview = false;
-        stop = index;
-        await Run("travel", index);
-    }
-    private async Task Open(bool last)
-    {
-        ready = false;
-        finale = last;
-        playing = true;
-        await Run("pause");
-    }
-    private void Close() => playing = false;
-    private void Ready() => ready = true;
-    private Task Collect(PuzzleCompletedArgs args)
-    {
-        fragments.Add(args.FragmentId);
-        return Run("save", args.FragmentId);
-    }
-    private Task Finish(FinaleCompletedArgs args)
-    {
-        finished = true;
-        return Run("save", PuzzleIds.FinalePuzzle);
-    }
-    public async ValueTask DisposeAsync()
-    {
-        await Run("dispose");
-        self?.Dispose();
-        if (map != null) await map.DisposeAsync();
-    }
-}

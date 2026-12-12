@@ -146,15 +146,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .pz-glow { animation: pz-glow-fade 2600ms linear forwards; }
-    @keyframes pz-glow-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
-    .pz-lit { animation: none; }
-    /* keep the (non-moving) outline fade, drop the expanding ripples */
+    /* The parent removes markers and highlights after the same time as the animation. */
+    .pz-marker-found { outline: 3px solid #ffd680; outline-offset: 3px; }
     .pz-marker-found .pz-marker-ring { display: none; }
     .pz-marker-miss .pz-marker-ring, .pz-marker-near .pz-marker-ring {
-        animation: pz-fade 600ms linear forwards;
         width: 30px;
         height: 30px;
     }
-    @keyframes pz-fade { from { opacity: 0.9; } to { opacity: 0; } }
 }

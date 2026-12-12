@@ -68,6 +68,14 @@ public abstract class PuzzleComponentBase : ComponentBase, IAsyncDisposable
     protected int FlashKey { get; private set; }
     protected bool IsFlashing { get; private set; }
 
+    // Completing a clue during its flash must not reveal the next answer.
+    protected void EndFlash()
+    {
+        if (!IsFlashing) return;
+        FlashKey++;
+        IsFlashing = false;
+    }
+
     /// <summary>Shows the requested hint highlight briefly; it always disappears by itself.</summary>
     protected async Task FlashAsync(int milliseconds = 2700)
     {

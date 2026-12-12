@@ -9,8 +9,9 @@
 
 .pz-hint-text {
     flex: 1 1 220px;
-    min-height: 1.4em;
 }
+
+.pz-hint-text:empty { display: none; }
 
 .pz-hint,
 .pz-hint-suggest {
@@ -37,10 +38,10 @@
 
 .pz-hint-button {
     appearance: none;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0.45em 1.05em;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--pz-radius);
     font: inherit;
     font-size: 0.92rem;
     font-weight: 600;

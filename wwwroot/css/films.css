@@ -1,27 +1,68 @@
+.sheet.cinema {
+    --edge: clamp(16px, 6vw, 31px);
+    padding: max(22px, env(safe-area-inset-top)) var(--edge) max(16px, env(safe-area-inset-bottom));
+    color: #231f20;
+    background: #fffdf2;
+    font: 400 1rem/1.45 Inter, system-ui, sans-serif;
+    overscroll-behavior: contain;
+}
+.cinema .film-header {
+    display: grid;
+    grid-template-columns: 44px auto 44px;
+    align-items: center;
+    gap: 5px;
+    text-align: center;
+    margin-bottom: clamp(18px, 4dvh, 38px);
+}
+.cinema .film-close {
+    grid-area: 1 / 1 / span 2;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    color: #e42127;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    background: transparent;
+}
+.cinema .film-header h1 {
+    margin: 0;
+    font: 600 clamp(1.15rem, 6.4vw, 1.65rem)/1.15 Inter, system-ui, sans-serif;
+    letter-spacing: -.025em;
+    text-wrap: balance;
+}
+.cinema .film-header span {
+    grid-area: 2 / 2;
+    color: #77732f;
+    font-size: .9rem;
+}
 .cinema figure {
     margin: 0 0 1.25rem;
 }
 .cinema .film-frame {
     display: grid;
     place-items: center;
-    background: #0c171c;
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 3px 12px #14212d21;
+    margin-inline: calc(-1 * var(--edge));
+    background: #231f20;
 }
-.cinema .film-frame :is(video,img) {
+.cinema .film-frame :is(video, img) {
     display: block;
     width: 100%;
-    max-height: 53dvh;
+    height: auto;
+    max-height: 55dvh;
     object-fit: contain;
     border-radius: 0;
 }
+.cinema .film-frame video {
+    aspect-ratio: 16 / 9;
+    accent-color: #e42127;
+}
 .cinema .film-switch {
     display: flex;
-    margin: .85rem auto;
+    margin: 1rem auto;
     max-width: 290px;
     padding: 3px;
-    background: #e7ddc9;
+    background: #fbe9e9;
     border-radius: 30px;
 }
 .cinema .film-switch button {
@@ -31,45 +72,76 @@
     gap: 7px;
     min-height: 44px;
     flex: 1;
-    color: var(--ink);
+    color: #8c191c;
     background: none;
     border: 0;
     border-radius: 24px;
-    font: 700 14px Figtree, sans-serif;
+    font: 600 .9rem Inter, system-ui, sans-serif;
 }
-.cinema .film-switch button[aria-pressed=true],
-.cinema .clip[aria-pressed=true] {
-    background: var(--ink);
-    color: var(--paper);
+.cinema .film-switch button[aria-pressed=true] {
+    background: #e42127;
+    color: white;
 }
 .cinema figcaption {
-    margin-top: .75rem;
-    line-height: 1.35;
+    margin: 1rem auto 0;
+    font: italic 600 clamp(1rem, 4.3vw, 1.18rem)/1.35 Inter, system-ui, sans-serif;
+    text-align: center;
+    text-wrap: pretty;
+}
+.cinema h2 {
+    margin: 0 0 .55rem;
+    color: #77732f;
+    font: 600 .8rem/1.3 Inter, system-ui, sans-serif;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+}
+.cinema .film-list {
+    display: grid;
+    gap: 8px;
 }
 .cinema .clip {
     display: flex;
     align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    gap: clamp(8px, 2.5vw, 12px);
+    margin: 0;
+    padding: 7px 10px 7px 7px;
+    background: transparent;
+    color: #231f20;
+    font: 600 .93rem Inter, system-ui, sans-serif;
     text-align: left;
-    gap: 12px;
-    padding: 6px 12px 6px 6px;
+    border: 1px solid #b8b248;
+    border-radius: 10px;
+}
+.cinema .clip[aria-pressed=true] {
+    background: #fbe9e9;
+    border-color: #e42127;
+    box-shadow: inset 0 0 0 1px #e42127;
+    color: #8c191c;
 }
 .cinema .clip img {
-    width: 60px;
+    width: clamp(48px, 15vw, 66px);
     height: 44px;
     object-fit: cover;
     border-radius: 5px;
 }
 .cinema time {
     margin-left: auto;
-    white-space: nowrap;
-    font-size: 12px;
+    font-size: .8rem;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
 }
-.cinema .film-note {
-    font-size: 14px;
-    color: #51493c;
+.cinema .film-play {
+    color: #e42127;
+    flex: none;
 }
-.cinema .film-list + .film-note {
-    border-top: 1px dashed #b5a98b;
-    padding-top: 12px;
+.cinema .film-note {
+    font-size: .9rem;
+    text-align: center;
+    text-wrap: pretty;
+    color: #625e29;
+}
+@media (hover: hover) {
+    .cinema .film-close:hover, .cinema .clip:hover { background: #fbe9e9; }
 }

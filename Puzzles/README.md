@@ -118,17 +118,10 @@ wwwroot/puzzles/puzzles.js   Pointer Events helpers (tap, rail tracking, drag, F
 wwwroot/puzzles/img/         The seven approved photographs
 ```
 
-- Text lives in `PuzzleText` (English + original French captions) for later localisation.
-- Styling is scoped CSS. Puzzle visual properties are CSS custom properties on `.pz-frame`
-  (`PuzzleFrame.razor.css`) — placeholders until the UI/UX teammate's design tokens exist.
+- `PuzzleText` provides French and English clues and keeps the original French postcard captions.
+- Puzzle styles inherit the app’s paper and ink colours. Container queries keep the puzzles
+  usable in a phone-sized panel, including when a desktop browser hosts it.
 - `PuzzleFrame` loads the scoped-CSS bundle through `<HeadContent>`, so `index.html` is untouched.
 - Input: Pointer Events only (mouse, touch, pen), `touch-action` set on drag surfaces, no HTML5
   drag-and-drop. Alternatives: tap-to-place, keyboard (Tab/Enter/Space), "Hold to arrive",
-  invisible keyboard targets on photographs, `prefers-reduced-motion` respected.
-
-## Known shell issue (not puzzle scope)
-`wwwroot/css/app.css` was reduced to a single font rule during the template cleanup, which also
-removed `#blazor-error-ui { display: none; … }`. Blazor's error banner ("An unhandled error has
-occurred") is therefore always visible. It is **not** a runtime error: Blazor activates the banner
-by setting an inline `display` style, which is absent (verified). Restoring that one rule in the
-shared stylesheet fixes it — owner: whoever maintains the app shell.
+  invisible keyboard targets on photographs, reduced-motion highlights.

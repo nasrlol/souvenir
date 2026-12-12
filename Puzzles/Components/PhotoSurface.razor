@@ -24,7 +24,7 @@
 
     @if (Highlight is NormRect glow)
     {
-        <div @key="HighlightKey" class="pz-glow" style="@glow.Inflate(0.25).ToCss()" aria-hidden="true"></div>
+        <div @key="@($"hint-{HighlightKey}")" class="pz-glow" style="@glow.Inflate(0.25).ToCss()" aria-hidden="true"></div>
     }
 
     @foreach (var lit in Lit ?? [])
