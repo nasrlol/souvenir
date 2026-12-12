@@ -1,3 +1,57 @@
-html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+*{box-sizing:border-box}
+body{margin:0;background:#142e2c;color:#163d34;font:15px system-ui}
+#blazor-error-ui{display:none;background:#ffc;padding:1rem}
+.journey{max-width:510px;margin:auto;background:#fff9e9;position:relative;min-height:100dvh;box-shadow:0 0 70px #0005}
+.journey button{cursor:pointer}
+.mast,.toolbar,.actions,.controls{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mast{padding:12px 16px;font:bold 17px Georgia}
+.mast b{display:inline-block;background:#ad492c;color:white;border-radius:20px;padding:4px 10px;margin-right:5px}
+.mast span,.status,small,summary{font:600 12px system-ui}
+.toolbar{padding:6px 16px}
+.ride:not([hidden]){display:flex;flex-direction:column;height:calc(100dvh - 51px);min-height:615px}
+.viewport{position:relative;flex:1;min-height:320px;overflow:hidden;background:#bfdddc}
+.atlas,.atlas canvas,.atlas nav{position:absolute;inset:0;width:100%;height:100%}
+.atlas:not(.overview) #rail,.atlas:not(.overview) nav,.overview #cab{visibility:hidden}
+.controls{position:absolute;top:12px;left:12px;right:12px;pointer-events:none}
+.toolbar button,.actions button,.controls button,.atlas button,.reward button,.pin{pointer-events:auto;background:#fffbef;color:#19483e;font:bold 13px system-ui;border:1px solid #d5c8a9;border-radius:30px;padding:11px 15px}
+.controls button,.atlas button,.pin{box-shadow:0 3px 8px #2c333939;border:2px solid #fff9eb}
+.journey .primary,.atlas button[aria-pressed=true],.controls button[aria-pressed=true],.pin{background:#19483e;color:white}
+.atlas button{position:absolute;transform:translate(-50%,-50%);padding:8px 10px}
+.pin{position:absolute;top:24%;left:50%;transform:translate(-50%,-50%);font:bold 20px Georgia;padding:8px 17px;border-radius:10px}
+.pin:after{content:'';position:absolute;top:100%;left:calc(50% - 7px);border:7px solid transparent;border-top:11px solid #fffaef}
+.status:not(:empty){position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:5px 10px;background:#153d35ee;color:white;border-radius:12px;font-size:11px}
+.story{position:relative;background:#fffaed}
+.portrait{position:absolute;left:10px;top:-16px;width:78px;height:85px;overflow:hidden;border:3px solid #fffaed;border-radius:50%;background:#e8c486}
+.portrait img{width:100%;display:block}
+.copy{padding:12px 17px 4px}
+small,.story h2{margin:0 0 0 84px}
+small{color:#984328;text-transform:uppercase;letter-spacing:1.4px;font-size:10px}
+.story h2{font:bold 28px Georgia}
+.copy p{font:17px/1.35 Georgia;margin:13px 0}
+.actions{flex-wrap:wrap;justify-content:start}
+.actions .onward{margin-left:auto;border:none;color:#883e28;background:none;padding:9px 2px}
+details{padding:6px 17px 10px;font-size:14px}
+details[open]{max-height:32dvh;overflow:auto}
+summary{cursor:pointer;color:#557267}
+a{color:inherit}
+.reward{text-align:center;padding:16px}
+.reward video{width:100%}
+@media(prefers-reduced-motion:no-preference){.talk{animation:nod 1.4s ease-in-out infinite alternate;transform-origin:bottom}@keyframes nod{to{transform:rotate(3deg) scale(1.05)}}}
+@media(max-height:750px),(max-width:405px){
+.copy p{font-size:16px;margin:12px 0 9px}.actions button{font-size:12px;padding:11px 10px}.actions{gap:5px}
 }
+@media(max-width:365px){.mast{font-size:14px}.mast span{font-size:11px}.actions .onward{margin:auto}}
+
+.mast button,.family button{background:#19483e;color:white;border:0;border-radius:20px;padding:7px 12px;font:600 13px system-ui}
+.family{position:absolute;inset:51px 0 0;background:#fffaed;z-index:5;overflow:auto;padding:16px 21px;line-height:1.45}
+.family .toolbar{padding:0}
+.family h1{font: bold 32px Georgia;margin-bottom:0}
+.family ol{padding:0;margin:20px 0}
+.family li{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid #d5c8a9;min-height:54px}
+.family li.active{background:#eee5c6}
+.family li span{flex:1;overflow-wrap:anywhere}
+.family input{display:block;width:100%;margin:7px 0 12px;padding:12px;border:1px solid #d5c8a9;border-radius:8px;font-size:16px}
+.family button:disabled{opacity:.55}
+.family details{margin-top:24px;padding:0;max-height:none}
+.family summary{font-size:15px}
+.family code,.family p{overflow-wrap:anywhere}

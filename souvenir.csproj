@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Mobile/**;Server/**</DefaultItemExcludes>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>

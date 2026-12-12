@@ -1,0 +1,100 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@if (open && board != null)
+{
+    <section class="family">
+        <div class="toolbar">
+            <button @onclick="Close">← Train</button>
+            <button disabled="@busy" @onclick="Refresh">Refresh</button>
+        </div>
+        <h1>Family album</h1>
+        <p>Find a postcard at each station and rebuild one at Ogy. Each counts once.</p>
+        <ol>
+            @for (int i = 0; i < board.Rows.Length; i++)
+            {
+                var row = board.Rows[i];
+                var rank = Array.FindIndex(board.Rows, p => p.Score == row.Score) + 1;
+                <li class="@(board.Current == row.Id ? "active" : "")">
+                    <b>@rank</b>
+                    <span>@row.Name @(board.Current == row.Id ? "· You" : "")</span>
+                    <strong>@row.Score / 4</strong>
+                    @if (row.Local && board.Current != row.Id)
+                    {
+                        <button disabled="@busy" @onclick='() => Change("select", row.Id)'>Play</button>
+                    }
+                </li>
+            }
+        </ol>
+        <label for="nickname">Player on this phone</label>
+        <input id="nickname" maxlength="20" placeholder="Nickname" @bind="nickname" @bind:event="oninput" />
+        <div class="actions">
+            <button disabled="@(busy || string.IsNullOrWhiteSpace(nickname))" @onclick='() => Change("rename", nickname)'>Rename</button>
+            <button class="primary" disabled="@(busy || string.IsNullOrWhiteSpace(nickname) || nickname.Trim() == board.Name)" @onclick='() => Change("add", nickname)'>Add player</button>
+        </div>
+        @if (board.Room.Length > 0)
+        {
+            <h3>Family code</h3>
+            <code>@board.Room</code>
+            <p>Names on the shared board are fixed after the first contribution. Enter this code and server on another phone. Keep the code in your family.</p>
+            <p>@board.Endpoint</p>
+            <button disabled="@busy" @onclick='() => Change("leave", "")'>Disconnect</button>
+        }
+        else
+        {
+            <details>
+                <summary>Play across phones</summary>
+                <p>Connecting shares all nicknames, player IDs and collected postcard IDs on this device with the family server. Anyone with the code can see the scores. Use nicknames.</p>
+                <label>Server address<input type="url" @bind="endpoint" /></label>
+                <label>Family code<input placeholder="Leave blank to create a family" @bind="room" /></label>
+                <button disabled="@busy" @onclick='() => Change("connect", room)'>Connect</button>
+            </details>
+        }
+        <p role="status">@(busy ? "Updating…" : error ?? board.Message)</p>
+    </section>
+}
+
+@code {
+    [Parameter] public EventCallback<string[]> OnPlayer { get; set; }
+    private record Row(string Id, string Name, int Score, bool Local);
+    private record Board(string Current, string Name, string Room, string Endpoint, Row[] Rows, string[] Saved, string Message);
+    private IJSObjectReference? module;
+    private Board? board;
+    private string nickname = "", endpoint = "", room = "";
+    private string? error;
+    private bool open, busy;
+
+    public async Task Show()
+    {
+        open = true;
+        await Refresh();
+    }
+
+    private void Close() => open = false;
+    private Task Refresh() => Change("refresh", "");
+    private async Task Change(string action, string value)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/family.js");
+            board = action == "refresh"
+                ? await module.InvokeAsync<Board>("board")
+                : await module.InvokeAsync<Board>("change", action, value, endpoint);
+            nickname = board.Name;
+            endpoint = board.Endpoint;
+            room = "";
+            await OnPlayer.InvokeAsync(board.Saved);
+            StateHasChanged();
+            if (board.Room.Length > 0) board = await module.InvokeAsync<Board>("sync");
+        }
+        catch (JSException) { error = "Check your family code and HTTPS server address."; }
+        finally { busy = false; StateHasChanged(); }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (module != null) await module.DisposeAsync();
+    }
+}

@@ -1,5 +1,216 @@
 @page "/"
+@using souvenir.Puzzles
+@using souvenir.Puzzles.Content
+@using souvenir.Puzzles.Contracts
+@inject HttpClient Http
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 
-<PageTitle>souvenir</PageTitle>
+<PageTitle>Line 87 · Lignes du Souvenir</PageTitle>
+<main class="journey @(playing ? "playing" : "")">
+    <header class="mast">
+        <strong><b>87</b> Lignes du Souvenir</strong>
+        @if (playing)
+        {
+            <span>@fragments.Count / 3 fragments</span>
+        }
+        else
+        {
+            <button disabled="@(map == null)" @onclick="ShowFamily">Family · @(fragments.Count + (finished ? 1 : 0))/4</button>
+        }
+    </header>
+    <FamilyBoard @ref="family" OnPlayer="Restore" />
+    <section hidden="@playing" class="ride">
+        <div class="viewport">
+            <TrailMap Selected="stop" OnSelect="Travel" Overview="overview" />
+            <div class="controls">
+                <button aria-pressed="@overview.ToString().ToLowerInvariant()" @onclick="ToggleView">@(overview ? "Cab view" : "Route map")</button>
+                <button disabled="@(map is null)" aria-pressed="@tracking.ToString().ToLowerInvariant()" @onclick="Locate">@(tracking ? "Stop GPS" : "◎  Locate me")</button>
+            </div>
+            @if (!overview)
+            {
+                <button class="pin" @onclick="() => OpenStation()">@current.Name <span>›</span></button>
+            }
+            <div class="status" role="status">@status</div>
+        </div>
+        <article class="story">
+            <div class="portrait"><img class="@(speaking ? "talk" : "")" src="gaston/@(current.Pose).png" alt="Gaston, your railway guide" /></div>
+            <div class="copy">
+                <small>Gaston · Stop 0@(stop+1)</small>
+                <h2>@current.Name</h2>
+                <p>@current.Story</p>
+                <div class="actions">
+                    <button @onclick="Speak">@(speaking ? "■  Stop" : "▶  Hear Gaston")</button>
+                    @if (stop < 3)
+                    {
+                        <button class="primary" @onclick="() => Open(false)">@(Done ? "View fragment" : "Play puzzle") →</button>
+                    }
+                    @if (stop == 2 && fragments.Count == 3)
+                    {
+                        <button class="primary" @onclick="() => Open(true)">@(finished ? "View postcard" : "Play finale") →</button>
+                    }
+                    @if (stop < 3)
+                    {
+                        <button class="onward" @onclick="() => Travel(stop+1)">Ride to @Stations[stop+1].Name →</button>
+                    }
+                    @if (stop == 3)
+                    {
+                        <button class="primary" @onclick="() => Travel(Next)">Return to @Stations[Next].Name →</button>
+                    }
+                </div>
+            </div>
+        </article>
+        <details><summary>Route &amp; sources</summary>
+            <p>The train follows the <a href="https://ravel.wallonie.be/home/itineraires/local/ligne-87---ravel-du-pays-des-collines.html">Wallonia RAVeL trail</a>. Stops are approximate. Lessines marks the trail end. The landscape is illustrated. GPS stays on this device.</p>
+            <p>Gaston is fictional. His stories draw on the original postcards, the <a href="https://www.silly.be/loisirs-tourisme/tourisme/patrimoine/ancien-pont-du-chemin-de-fer/">municipal railway history</a>, <a href="https://tassignon.be/trains/PDF/EnLignes_087.pdf#page=65">En Lignes</a> <a href="https://fr.wikipedia.org/wiki/Gare_de_Flobecq">Flobecq station history</a> and <a href="https://fr.wikipedia.org/wiki/Gare_de_Lessines">Lessines station history</a>.</p>
+        </details>
+    </section>
+    @if (playing)
+    {
+        <div class="toolbar"><button @onclick="Close">← Back to train</button><strong>@current.Name</strong></div>
+        @if (finale)
+        {
+            <FinalePuzzle AlreadyCompleted="finished" CollectedFragmentIds="fragments" OnCompleted="Finish" OnReadyToContinue="Ready" />
+        }
+        else if (stop == 0)
+        {
+            <EllezellesPuzzle AlreadyCompleted="Done" CollectedFragmentIds="fragments" OnCompleted="Collect" OnReadyToContinue="Ready" />
+        }
+        else if (stop == 1)
+        {
+            <FlobecqPuzzle AlreadyCompleted="Done" CollectedFragmentIds="fragments" OnCompleted="Collect" OnReadyToContinue="Ready" />
+        }
+        else
+        {
+            <OgyPuzzle AlreadyCompleted="Done" CollectedFragmentIds="fragments" OnCompleted="Collect" OnReadyToContinue="Ready" />
+        }
+        @if (ready)
+        {
+            <div class="reward">
+                @if (finale)
+                {
+                    <h2>Ogy comes to life</h2>
+                    <video controls playsinline muted src="trails/ogy.mp4" poster="puzzles/img/ogy-1-vue-du-chemin-de-fer.jpg"></video>
+                    <p>An animated interpretation of the postcard.</p>
+                    <button class="primary" @onclick="() => Travel(3)">Continue to Lessines →</button>
+                }
+                else if (stop == 2 && fragments.Count == 3)
+                {
+                    <button class="primary" @onclick="() => Open(true)">Play the Ogy finale →</button>
+                }
+                else
+                {
+                    <button class="primary" @onclick="() => Travel(Next)">Ride to @Stations[Next].Name →</button>
+                }
+            </div>
+        }
+    }
+</main>
 
-<h1>Hello, world!</h1>
+@code {
+    internal record Station(string Name, string Pose, string Story);
+    internal static readonly Station[] Stations = [
+        new("Ellezelles", "greeting", "Tickets, please! I’m Gaston. On 1 September 1882, the railway from Flobecq reached Ellezelles. Look at this postcard, stamped in 1906. If you could step inside it, how would you get to the station?"),
+        new("Flobecq", "pointing", "On 5 June 1882, a train from Lessines could bring you this far. For nearly three months, the rails in service ended here. Later, travellers could change for a local tram. Imagine the bustle outside the Hôtel National!"),
+        new("Ogy", "remembering", "“Tout le monde descend!” Everyone off! That’s what the postcard says. But the line carried on through Ghoy towards Lessines. Let’s follow the rails through the mist and see who stayed behind."),
+        new("Lessines", "watch", "Here we are at the Lessines end of the trail. The old railway has a new timetable now. You set the pace, on foot or by bicycle. From here the route meets the Dendre trail, near the Hôpital Notre-Dame à la Rose.")
+    ];
+    private FamilyBoard? family;
+    private async Task ShowFamily()
+    {
+        await Run("pause");
+        if (family != null) await family.Show();
+    }
+    private void Restore(string[] saved)
+    {
+        fragments.Clear();
+        fragments.UnionWith(PuzzleIds.FragmentsInOrder.Intersect(saved));
+        finished = fragments.Count == 3 && saved.Contains(PuzzleIds.FinalePuzzle);
+    }
+    private bool overview;
+    private async Task ToggleView()
+    {
+        overview = !overview;
+        await Run("view", overview);
+    }
+    private Task OpenStation() => stop == 3 ? Travel(Next) : Open(stop == 2 && fragments.Count == 3);
+    private int stop;
+    private Station current => Stations[stop];
+    private readonly HashSet<string> fragments = [];
+    private bool Done => stop < 3 && fragments.Contains(PuzzleIds.FragmentsInOrder[stop]);
+    private int Next => Enumerable.Range(0,3).FirstOrDefault(i => !fragments.Contains(PuzzleIds.FragmentsInOrder[i]), 2);
+    private bool playing, ready, finale, finished, speaking, tracking;
+    private string status = "";
+    private TrailRoute? route;
+    [JSInvokable] public float[] Snap(double latitude, double longitude) => route!.Nearest(latitude, longitude);
+    private IJSObjectReference? map;
+    private DotNetObjectReference<Home>? self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            route = GpxParser.ReadTrack(await Http.GetStringAsync("trails/trails.gpx"));
+            map = await JS.InvokeAsync<IJSObjectReference>("import", "./js/journey.js");
+            self = DotNetObjectReference.Create(this);
+            var saved = await map.InvokeAsync<string[]>("start", self, route.Geometry,
+                route.Nearest(50.7375, 3.74694)[0], route.Nearest(50.72233, 3.78384)[0]);
+            Restore(saved);
+        }
+        catch (Exception ex) { Console.Error.WriteLine(ex); overview = true; status = "Map unavailable. Select a station below."; }
+        StateHasChanged();
+    }
+
+    private async Task Run(string method, params object?[] args)
+    {
+        try { if (map != null) await map.InvokeVoidAsync(method, args); }
+        catch (JSException ex) { Console.Error.WriteLine(ex); status = "This feature is unavailable in your browser."; }
+    }
+    private Task Locate() => Run("locate", !tracking);
+    private Task Speak() => Run("speak", speaking ? "" : current.Story);
+    [JSInvokable] public void Voice(bool active, string? error)
+    {
+        speaking = active;
+        if (error != null) status = error;
+        StateHasChanged();
+    }
+    [JSInvokable] public void Position(bool active, string message, int index)
+    {
+        tracking = active;
+        status = message;
+        if (active && !playing && index >= 0) stop = index;
+        StateHasChanged();
+    }
+    private async Task Travel(int index)
+    {
+        playing = overview = false;
+        stop = index;
+        await Run("travel", index);
+    }
+    private async Task Open(bool last)
+    {
+        ready = false;
+        finale = last;
+        playing = true;
+        await Run("pause");
+    }
+    private void Close() => playing = false;
+    private void Ready() => ready = true;
+    private Task Collect(PuzzleCompletedArgs args)
+    {
+        fragments.Add(args.FragmentId);
+        return Run("save", args.FragmentId);
+    }
+    private Task Finish(FinaleCompletedArgs args)
+    {
+        finished = true;
+        return Run("save", PuzzleIds.FinalePuzzle);
+    }
+    public async ValueTask DisposeAsync()
+    {
+        await Run("dispose");
+        self?.Dispose();
+        if (map != null) await map.DisposeAsync();
+    }
+}
