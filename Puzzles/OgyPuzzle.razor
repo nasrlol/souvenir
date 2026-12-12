@@ -1,0 +1,365 @@
+@using System.Globalization
+@inherits PuzzleComponentBase
+@*
+    Stop 3 — Ogy: Remember.
+    1. Follow the rails to the platform: dragging along the track clears the
+       mist over the original postcard. Progress never goes backwards and
+       survives lifting the finger. "Hold to arrive" is the accessible alternative.
+    2. "Tout le monde descend" — but the station isn't empty: find someone on
+       the platform (bonus: someone below the name sign).
+    No train is drawn or moved — the only thing arriving is the player.
+*@
+<PuzzleFrame Title="@PuzzleText.Ogy.Title" Eyebrow="@Eyebrow" Instruction="@Instruction" CssClass="pz-ogy">
+    @if (_phase == Phase.Reward)
+    {
+        <FragmentCollection Position="3" CollectedFragmentIds="CollectedFragmentIds"
+                            AnimateNew="@(!_restored)" Message="@PuzzleText.Ogy.FragmentMessage" />
+    }
+    else if (_phase is Phase.Tracking or Phase.Revealing)
+    {
+        var image = PuzzleAssets.OgyPlatform;
+        var here = _track.PointAt(_track.Progress);
+        var end = _track.Path[^1];
+        <div class="pz-ogy-stage @(_phase == Phase.Revealing ? "is-revealed" : null) @(_dragging ? "is-dragging" : null)"
+             style="aspect-ratio:@image.AspectCss;max-width:@MaxWidthCss(image)"
+             @ref="_stage"
+             role="img" aria-label="@PuzzleText.Ogy.Alt">
+            @if (_imageFailed)
+            {
+                <div class="pz-ogy-missing">@PuzzleText.Common.ImageUnavailable</div>
+            }
+            else
+            {
+                <img class="pz-ogy-photo" src="@image.Src" alt="" draggable="false" @onerror="() => _imageFailed = true" />
+                <div class="pz-ogy-mist" style="@MistCss()" aria-hidden="true">
+                    <img src="@image.Src" alt="" draggable="false" />
+                </div>
+            }
+
+            @if (_phase == Phase.Tracking)
+            {
+                <svg class="pz-ogy-guide @(IsFlashing ? "is-hinting" : null)" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                    <polyline points="@GuidePoints" />
+                </svg>
+                <span class="pz-ogy-target" style="@PointCss(end)" aria-hidden="true"></span>
+                <span class="pz-ogy-beacon @(_track.Progress == 0 ? "is-idle" : null)" style="@PointCss(here)" aria-hidden="true"></span>
+            }
+            else
+            {
+                <span class="pz-ogy-arrived" style="@PointCss(end)" aria-hidden="true"></span>
+            }
+        </div>
+
+        @if (_phase == Phase.Tracking)
+        {
+            <div class="pz-ogy-progress" aria-hidden="true">
+                <span style="width:@((_track.Progress * 100).ToString("0.#", CultureInfo.InvariantCulture))%"></span>
+            </div>
+            <div class="pz-ogy-actions">
+                <button type="button" class="pz-button pz-button-quiet pz-hold @(_holding ? "is-holding" : null)"
+                        data-action="hold"
+                        @onpointerdown="StartHold" @onpointerdown:preventDefault="true"
+                        @onpointerup="StopHold" @onpointerleave="StopHold" @onpointercancel="StopHold"
+                        @onkeydown="HandleHoldKeyDown" @onkeyup="HandleHoldKeyUp"
+                        @oncontextmenu:preventDefault="true">
+                    @PuzzleText.Ogy.HoldToArrive
+                </button>
+            </div>
+            @if (_imageFailed)
+            {
+                <button type="button" class="pz-button" @onclick="SkipTrackAsync">@PuzzleText.Common.ContinueAnyway</button>
+            }
+            else
+            {
+                <HintBar Ladder="_hints" HintText="@TrackHintText" OnRequest="RequestTrackHintAsync" OnShowMe="SkipTrackAsync" />
+            }
+        }
+        else
+        {
+            <p class="pz-caption pz-ogy-caption">@PuzzleText.Ogy.Caption</p>
+        }
+    }
+    else
+    {
+        <PhotoSurface @ref="_photo"
+                      Image="PuzzleAssets.OgyPlatform"
+                      Alt="@PuzzleText.Ogy.Alt"
+                      Interactive="@(_phase == Phase.Observing)"
+                      OnTap="HandleObserveTapAsync"
+                      Highlight="@(IsFlashing ? _observe.NextRequired?.Region : null)"
+                      HighlightKey="FlashKey"
+                      KeyboardTargets="_keyboardTargets"
+                      Style="@($"max-width:{MaxWidthCss(PuzzleAssets.OgyPlatform)};margin:0 auto;")" />
+        <p class="pz-caption pz-ogy-caption-static">@PuzzleText.Ogy.Caption</p>
+        <div class="pz-feedback" role="status" aria-live="polite">
+            @if (_observation is not null)
+            {
+                <p @key="_observationKey" class="pz-observation">@_observation</p>
+            }
+        </div>
+        @if (_phase == Phase.Observing)
+        {
+            <HintBar Ladder="_hints" HintText="@ObserveHintText" OnRequest="RequestObserveHintAsync" OnShowMe="ShowObserveAsync" />
+        }
+    }
+</PuzzleFrame>
+
+@code {
+    private enum Phase { Tracking, Revealing, Observing, Solved, Reward }
+
+    private const double HoldSeconds = 1.6;
+    private const int HoldStepMs = 40;
+
+    private readonly TrackRevealState _track = new(PuzzleAssets.OgyTrackPath,
+        PuzzleAssets.OgyPlatform.Width, PuzzleAssets.OgyPlatform.Height);
+    private readonly MistGeometry _mist = new(PuzzleAssets.OgyTrackPath[0], PuzzleAssets.OgyTrackPath[^1],
+        PuzzleAssets.OgyPlatform.Width, PuzzleAssets.OgyPlatform.Height);
+    private readonly DiscoveryState _observe = new(PuzzleAssets.OgyObserveTargets);
+    private readonly HintLadder _hints = new();
+    private readonly CompletionGuard _guard = new();
+    private ElementReference _stage;
+    private PhotoSurface? _photo;
+    private DotNetObjectReference<OgyPuzzle>? _self;
+    private Microsoft.JSInterop.IJSObjectReference? _binding;
+    private IReadOnlyList<AccessibleTarget> _keyboardTargets = [];
+    private Phase _phase = Phase.Tracking;
+    private string? _observation;
+    private int _observationKey;
+    private bool _dragging;
+    private bool _holding;
+    private bool _imageFailed;
+    private bool _bound;
+    private bool _restored;
+    private bool _assisted;
+
+    [Parameter] public bool AlreadyCompleted { get; set; }
+    [Parameter] public IReadOnlySet<string>? CollectedFragmentIds { get; set; }
+    [Parameter] public EventCallback<PuzzleCompletedArgs> OnCompleted { get; set; }
+    [Parameter] public EventCallback OnReadyToContinue { get; set; }
+    [Parameter] public string? Eyebrow { get; set; } = "Stop 3 · Remember";
+
+    private string? Instruction => _phase switch
+    {
+        Phase.Tracking => PuzzleText.Ogy.Instruction,
+        Phase.Reward => PuzzleText.Ogy.Completed,
+        _ => PuzzleText.Ogy.ObservePrompt,
+    };
+
+    private string? TrackHintText => _hints.Level > 0 ? PuzzleText.Ogy.TrackHint(Math.Min(_hints.Level, 2)) : null;
+    private string? ObserveHintText => _hints.Level > 0 ? PuzzleText.Ogy.ObserveHint(Math.Min(_hints.Level, 2)) : null;
+
+    private string GuidePoints => string.Join(' ', _track.Path.Select(p =>
+        string.Create(CultureInfo.InvariantCulture, $"{p.X * 100:0.##},{p.Y * 100:0.##}")));
+
+    protected override void OnInitialized()
+    {
+        _keyboardTargets =
+        [
+            new(PuzzleText.Ogy.ObserveTargetLabel, PuzzleAssets.OgyObserveTargets[0].Region,
+                () => ApplyObserveAsync(_observe.Select(PuzzleAssets.TargetPlatformPerson))),
+            new(PuzzleText.Ogy.ObserveBonusLabel, PuzzleAssets.OgyObserveTargets[1].Region,
+                () => ApplyObserveAsync(_observe.Select(PuzzleAssets.TargetSignPerson))),
+        ];
+    }
+
+    protected override void OnParametersSet()
+    {
+        // Restored progress only (see EllezellesPuzzle).
+        if (AlreadyCompleted && !_guard.IsCompleted)
+        {
+            _guard.MarkAlreadyCompleted();
+            _restored = true;
+            _phase = Phase.Reward;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _restored) await RaiseReadyAsync(OnReadyToContinue, immediately: true);
+        if (firstRender && _phase == Phase.Tracking)
+        {
+            StartTicker(seconds => _phase is Phase.Tracking or Phase.Observing && _hints.Advance(seconds));
+            _ = Js.InvokeVoidAsync("preload", new[] { PuzzleAssets.OgyPanorama.Src });
+        }
+        if (!_bound && _phase == Phase.Tracking && !_imageFailed)
+        {
+            _bound = true;
+            _self = DotNetObjectReference.Create(this);
+            _binding = await Js.BindAsync("bindTrack", _stage, _self);
+        }
+    }
+
+    // ---------- 1. Follow the rails ----------
+
+    [JSInvokable]
+    public void OnTrackStart()
+    {
+        if (_phase != Phase.Tracking) return;
+        _dragging = true;
+        _hints.NoteActivity();
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task OnTrackPoint(double x, double y)
+    {
+        if (_phase != Phase.Tracking) return;
+        if (_track.Update(x, y))
+        {
+            _hints.NoteActivity();
+            if (_track.IsComplete) await RevealAsync();
+            else StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public void OnTrackEnd()
+    {
+        // Lifting the finger keeps all progress.
+        _dragging = false;
+        StateHasChanged();
+    }
+
+    private async Task StartHold()
+    {
+        if (_holding || _phase != Phase.Tracking) return;
+        _holding = true;
+        var step = HoldStepMs / 1000.0 / HoldSeconds;
+        while (_holding && _phase == Phase.Tracking)
+        {
+            if (_track.Advance(step))
+            {
+                _hints.NoteActivity();
+                if (_track.IsComplete)
+                {
+                    _holding = false;
+                    await RevealAsync();
+                    return;
+                }
+                StateHasChanged();
+            }
+            if (!await PauseAsync(HoldStepMs)) return;
+        }
+    }
+
+    private void StopHold() => _holding = false;
+
+    private Task HandleHoldKeyDown(KeyboardEventArgs e) =>
+        e.Key is "Enter" or " " && !e.Repeat ? StartHold() : Task.CompletedTask;
+
+    private void HandleHoldKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key is "Enter" or " ") StopHold();
+    }
+
+    private async Task RequestTrackHintAsync()
+    {
+        if (_phase != Phase.Tracking || IsFlashing) return;
+        if (_hints.Request() >= HintLadder.MaxLevel) await FlashAsync();
+    }
+
+    private async Task SkipTrackAsync()
+    {
+        if (_phase != Phase.Tracking) return;
+        _track.CompleteWithAssistance();
+        _assisted = true;
+        await RevealAsync();
+    }
+
+    private async Task RevealAsync()
+    {
+        if (_phase != Phase.Tracking) return;
+        _phase = Phase.Revealing;
+        _dragging = false;
+        _holding = false;
+        if (_hints.AnyHintUsed) _assisted = true;
+        StateHasChanged();
+
+        // Let the mist clear and the arrival land, then ask the observation question.
+        if (!await PauseAsync(1700)) return;
+        _hints.Reset();
+        _phase = Phase.Observing;
+        await RefreshAsync();
+    }
+
+    // ---------- 2. Who's on the platform? ----------
+
+    private Task HandleObserveTapAsync(SurfaceTap tap)
+    {
+        if (_phase != Phase.Observing) return Task.CompletedTask;
+        var result = _observe.Tap(tap.X, tap.Y, tap.MinWidth, tap.MinHeight);
+        if (result.Outcome == DiscoveryOutcome.Miss)
+        {
+            _photo?.ShowMarker(MarkerSet.PointArea(tap.X, tap.Y), MarkerKind.Miss);
+            _hints.RegisterMiss();
+            return Task.CompletedTask;
+        }
+        return ApplyObserveAsync(result);
+    }
+
+    private async Task ApplyObserveAsync(DiscoveryResult result)
+    {
+        if (_phase != Phase.Observing || result.Target is null) return;
+        _hints.NoteActivity();
+        _photo?.ShowMarker(result.Target.Region, MarkerKind.Found);
+        if (result.Outcome != DiscoveryOutcome.Found) return;
+
+        _observation = PuzzleText.Ogy.Observation(result.Target.Id);
+        _observationKey++;
+        if (_observe.IsComplete) await CompleteAsync();
+        else StateHasChanged();
+    }
+
+    private async Task RequestObserveHintAsync()
+    {
+        if (_phase != Phase.Observing || IsFlashing) return;
+        if (_hints.Request() >= HintLadder.MaxLevel) await FlashAsync();
+    }
+
+    private async Task ShowObserveAsync()
+    {
+        if (_phase != Phase.Observing) return;
+        await ApplyObserveAsync(_observe.RevealNext());
+    }
+
+    private async Task CompleteAsync()
+    {
+        _phase = Phase.Solved;
+        StateHasChanged();
+
+        if (_guard.TryComplete())
+        {
+            await OnCompleted.InvokeAsync(new PuzzleCompletedArgs(
+                PuzzleIds.Ogy, PuzzleIds.OgyPuzzle, 3, PuzzleIds.OgyFragment,
+                _assisted || _track.AssistanceUsed || _observe.AssistanceUsed || _hints.AnyHintUsed));
+        }
+
+        if (!await PauseAsync(1900)) return;
+        _phase = Phase.Reward;
+        await RefreshAsync();
+        await RaiseReadyAsync(OnReadyToContinue);
+    }
+
+    private string MistCss()
+    {
+        if (_phase != Phase.Tracking) return "opacity:0;";
+        var edge = _mist.EdgeFraction(_track.Progress) * 100;
+        var gradient = string.Create(CultureInfo.InvariantCulture,
+            $"linear-gradient({_mist.AngleDegrees:0.#}deg, transparent {edge - 7:0.##}%, #000 {edge + 7:0.##}%)");
+        return $"-webkit-mask-image:{gradient};mask-image:{gradient};";
+    }
+
+    private static string PointCss(NormPoint p) => string.Create(CultureInfo.InvariantCulture,
+        $"left:{p.X * 100:0.##}%;top:{p.Y * 100:0.##}%;");
+
+    private static string MaxWidthCss(PuzzleImage image) => string.Create(CultureInfo.InvariantCulture,
+        $"min(100%, calc(66vh * {image.Aspect:0.###}))");
+
+    protected override async ValueTask OnDisposingAsync()
+    {
+        _holding = false;
+        await PuzzleJs.DisposeBindingAsync(_binding);
+        _binding = null;
+        _self?.Dispose();
+    }
+}

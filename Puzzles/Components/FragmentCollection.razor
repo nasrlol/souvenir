@@ -1,0 +1,66 @@
+@using System.Globalization
+@using souvenir.Puzzles.Content
+@using souvenir.Puzzles.Logic
+@*
+    Puzzle-specific completion presentation (not a passport): the torn postcard
+    taking shape. Shows pieces the host has already recorded, the piece just
+    recovered at this stop (animated in), and empty places for missing pieces.
+    The printed caption stays hidden until the finale.
+*@
+<div class="pz-collection" role="status" aria-live="polite" aria-label="@PuzzleText.Common.CollectionLabel">
+    <div class="pz-collection-frame" style="aspect-ratio:@BoardAspectCss">
+        @for (var f = 0; f < PuzzleAssets.PieceCount; f++)
+        {
+            var fragmentId = PuzzleIds.FragmentsInOrder[f];
+            var slot = PuzzleAssets.CorrectSlotForFragment[f];
+            var geo = TornPieceView.GeometryFor(slot);
+            var isNew = f == Position - 1 && AnimateNew;
+            var has = f == Position - 1 || Collected.Contains(fragmentId);
+            if (has)
+            {
+                <div class="pz-collected @(isNew ? "is-new" : null)" data-collected="@fragmentId"
+                     style="@PieceCss(geo, f)">
+                    <TornPieceView SlotIndex="slot" />
+                    @if (isNew)
+                    {
+                        <span class="pz-collected-badge">@PuzzleText.Common.NewPiece</span>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="pz-missing" data-missing="@fragmentId" style="@MissingCss(geo)" aria-hidden="true"><span>?</span></div>
+            }
+        }
+    </div>
+    <p class="pz-collection-count">@string.Format(PuzzleText.Common.PiecesRecovered, Count)</p>
+    <p class="pz-collection-message">@(Count == PuzzleAssets.PieceCount ? PuzzleText.Common.AllPiecesFound : Message)</p>
+</div>
+
+@code {
+    private static readonly double[] Tilts = [-2.5, 1.8, 2.6];
+    private static readonly double[] Lifts = [-2.5, 2, -1.5];
+
+    /// <summary>The fragment recovered at this stop (1, 2 or 3).</summary>
+    [Parameter, EditorRequired] public int Position { get; set; }
+    /// <summary>Fragments the host already recorded (may or may not include this one).</summary>
+    [Parameter] public IReadOnlySet<string>? CollectedFragmentIds { get; set; }
+    [Parameter] public string Message { get; set; } = string.Empty;
+    /// <summary>False when showing restored progress (no "new piece" animation).</summary>
+    [Parameter] public bool AnimateNew { get; set; } = true;
+
+    private IReadOnlySet<string> Collected => CollectedFragmentIds ?? new HashSet<string>();
+
+    private int Count => PuzzleIds.FragmentsInOrder
+        .Where((id, i) => i == Position - 1 || Collected.Contains(id)).Count();
+
+    private static string BoardAspectCss => TornPieceView.BoardAspect.ToString("0.####", CultureInfo.InvariantCulture);
+
+    // Pieces sit roughly in place but slightly apart and askew: the postcard is
+    // taking shape, but it isn't restored until the finale.
+    private static string PieceCss(TornPiece geo, int fragment) => string.Create(CultureInfo.InvariantCulture,
+        $"left:{geo.Left * 100:0.###}%;width:{geo.Width * 100:0.###}%;--tilt:{Tilts[fragment]}deg;--lift:{Lifts[fragment]}%;");
+
+    private static string MissingCss(TornPiece geo) => string.Create(CultureInfo.InvariantCulture,
+        $"left:{geo.Left * 100:0.###}%;width:{geo.Width * 100:0.###}%;clip-path:{geo.ClipPath};-webkit-clip-path:{geo.ClipPath};");
+}

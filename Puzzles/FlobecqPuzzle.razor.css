@@ -1,0 +1,218 @@
+.pz-clue {
+    display: flex;
+    align-items: center;
+    gap: clamp(14px, 3vw, 24px);
+    margin-bottom: clamp(14px, 3vw, 22px);
+}
+
+.pz-lens {
+    position: relative;
+    flex: none;
+    width: clamp(108px, 26vw, 170px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--pz-paper-deep);
+    box-shadow: 0 0 0 6px #6b5034, 0 0 0 9px #3f2e1d, var(--pz-shadow);
+}
+
+.pz-lens-img {
+    position: absolute;
+    height: auto;
+    max-width: none;
+    display: block;
+    pointer-events: none;
+    animation: pz-lens-in 500ms var(--pz-ease-out) both;
+}
+
+.pz-lens-rim {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 42%);
+    box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+}
+
+.pz-lens-handle { display: none; }
+
+.pz-clue-count {
+    margin: 0 0 4px;
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--pz-ink-soft);
+}
+
+.pz-clue-line {
+    margin: 0;
+    font-size: clamp(1.1rem, 3.4vw, 1.45rem);
+    font-weight: 600;
+    line-height: 1.3;
+    animation: pz-lens-in 450ms var(--pz-ease-out) both;
+}
+
+@keyframes pz-lens-in {
+    from { opacity: 0; transform: scale(1.08); }
+    to { opacity: 1; transform: none; }
+}
+
+/* ---- The table of postcards ---- */
+.pz-table {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(12px, 2.8vw, 26px);
+    align-items: start;
+    padding: 6px;
+}
+
+@media (min-width: 900px) {
+    .pz-table { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Small phones: bigger postcards to inspect, with the magnifier kept in view. */
+@media (max-width: 560px) {
+    .pz-clue {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        margin: 0 -6px 12px;
+        padding: 8px 6px;
+        background: var(--pz-paper);
+        box-shadow: 0 8px 10px -8px rgba(42, 33, 25, 0.25);
+    }
+    .pz-lens { width: 96px; }
+    .pz-table { grid-template-columns: 1fr; gap: 18px; padding: 4px 14px; }
+}
+
+.pz-card {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 7px 7px 6px;
+    border: 0;
+    border-radius: 4px;
+    background: #fbf7ee;
+    box-shadow: var(--pz-shadow-soft);
+    font: inherit;
+    color: inherit;
+    text-align: center;
+    cursor: pointer;
+    transform: rotate(var(--tilt, 0deg));
+    transition: transform 220ms var(--pz-ease-out), box-shadow 220ms ease, opacity 300ms ease, filter 300ms ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+.pz-card:hover:not(:disabled) {
+    transform: rotate(0deg) translateY(-3px) scale(1.02);
+    box-shadow: var(--pz-shadow);
+}
+
+.pz-card:focus-visible {
+    outline: 3px solid var(--pz-accent);
+    outline-offset: 4px;
+}
+
+.pz-card-photo {
+    position: relative;
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    background: var(--pz-paper-deep);
+}
+
+.pz-card-photo img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+}
+
+.pz-card-missing {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 6px;
+    font-size: 0.75rem;
+    color: var(--pz-ink-soft);
+}
+
+.pz-card-caption {
+    display: block;
+    margin-top: 6px;
+    font-family: var(--pz-caption-font);
+    font-style: italic;
+    font-size: clamp(0.72rem, 2vw, 0.85rem);
+    color: var(--pz-ink-soft);
+    line-height: 1.2;
+}
+
+/* Requested hint (level 3): the right postcard glows briefly, then fades by itself. */
+.pz-card.is-hinted {
+    animation: pz-card-hint 2600ms ease-in-out forwards;
+}
+
+@keyframes pz-card-hint {
+    0% { box-shadow: var(--pz-shadow-soft); }
+    15%, 45%, 75% { box-shadow: 0 0 0 4px rgba(255, 214, 128, 0.95), 0 0 26px 8px rgba(255, 200, 90, 0.6); }
+    30%, 60% { box-shadow: 0 0 0 3px rgba(255, 214, 128, 0.5), 0 0 12px 4px rgba(255, 200, 90, 0.3); }
+    100% { box-shadow: var(--pz-shadow-soft); }
+}
+
+.pz-flobecq ::deep .pz-feedback-compact,
+.pz-feedback-compact { min-height: 1.6em; margin: 6px 0 0; }
+
+.pz-card.is-explored {
+    cursor: default;
+    filter: saturate(0.5);
+}
+
+.pz-card.is-wrong {
+    animation: pz-wiggle 520ms ease-in-out;
+}
+
+@keyframes pz-wiggle {
+    0%, 100% { transform: rotate(var(--tilt, 0deg)); }
+    20% { transform: rotate(calc(var(--tilt, 0deg) - 3deg)) translateX(-4px); }
+    40% { transform: rotate(calc(var(--tilt, 0deg) + 3deg)) translateX(4px); }
+    60% { transform: rotate(calc(var(--tilt, 0deg) - 2deg)) translateX(-2px); }
+    80% { transform: rotate(calc(var(--tilt, 0deg) + 1deg)); }
+}
+
+.pz-stamp {
+    position: absolute;
+    top: 38%;
+    left: 50%;
+    padding: 4px 12px;
+    border: 3px double var(--pz-success);
+    border-radius: 6px;
+    color: var(--pz-success);
+    background: rgba(251, 247, 238, 0.82);
+    font-weight: 800;
+    font-size: clamp(0.7rem, 2.2vw, 0.95rem);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transform: translate(-50%, -50%) rotate(-12deg);
+    animation: pz-stamp-in 420ms var(--pz-ease-spring) both;
+    pointer-events: none;
+}
+
+@keyframes pz-stamp-in {
+    from { opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(2.2); }
+    to { opacity: 1; transform: translate(-50%, -50%) rotate(-12deg) scale(1); }
+}
+
+/* ---- Expanded postcard ---- */
+.pz-expanded {
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pz-card, .pz-card.is-wrong, .pz-stamp, .pz-lens-img, .pz-clue-line { animation: none; transition: none; }
+    .pz-card.is-hinted { animation: pz-card-hint 2600ms steps(1) forwards; }
+}

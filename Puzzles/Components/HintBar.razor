@@ -1,0 +1,47 @@
+@using souvenir.Puzzles.Content
+@using souvenir.Puzzles.Logic
+@*
+    Player-controlled hints. Each tap goes one level deeper (subtle clue →
+    specific clue → brief highlight). Nothing is revealed automatically; after
+    inactivity or repeated misses the button only glows gently as a suggestion.
+*@
+<div class="pz-hintbar @(Ladder.SuggestHint ? "is-suggesting" : null)">
+    <div class="pz-hint-text" role="status" aria-live="polite">
+        @if (!string.IsNullOrEmpty(HintText))
+        {
+            <p class="pz-hint" @key="@($"{Ladder.Level}-{HintText}")"><span aria-hidden="true">💡</span> @HintText</p>
+        }
+        else if (Ladder.SuggestHint)
+        {
+            <p class="pz-hint-suggest">@PuzzleText.Common.SuggestHint</p>
+        }
+    </div>
+    <div class="pz-hint-actions">
+        <button type="button" class="pz-hint-button" data-action="hint" @onclick="OnRequest" disabled="@Disabled">
+            @RequestLabel
+        </button>
+        @if (Ladder.ShowMeAvailable && OnShowMe.HasDelegate)
+        {
+            <button type="button" class="pz-hint-button pz-hint-answer" data-action="show-me" @onclick="OnShowMe" disabled="@Disabled">
+                @PuzzleText.Common.ShowAnswer
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public HintLadder Ladder { get; set; } = default!;
+    /// <summary>The clue for the current level (levels 1–2); level 3 shows a highlight instead.</summary>
+    [Parameter] public string? HintText { get; set; }
+    [Parameter] public EventCallback OnRequest { get; set; }
+    [Parameter] public EventCallback OnShowMe { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private string RequestLabel => Ladder.Level switch
+    {
+        0 => PuzzleText.Common.NeedHint,
+        1 => PuzzleText.Common.AnotherHint,
+        2 => PuzzleText.Common.ShowWhere,
+        _ => PuzzleText.Common.HighlightAgain,
+    };
+}

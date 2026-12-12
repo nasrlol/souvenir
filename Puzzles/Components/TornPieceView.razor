@@ -1,0 +1,60 @@
+@using System.Globalization
+@using souvenir.Puzzles.Content
+@using souvenir.Puzzles.Logic
+@*
+    One torn piece of the mystery postcard (display-only clip of the original
+    photograph). Sizes itself from its width; the aspect ratio keeps the piece
+    true to the full postcard at any scale.
+*@
+<div class="pz-piece-shadow @CssClass" style="@Style">
+    <div class="pz-piece" style="aspect-ratio:@AspectCss;clip-path:@Piece.ClipPath;-webkit-clip-path:@Piece.ClipPath;">
+        <img class="pz-piece-img" src="@PuzzleAssets.OgyPanorama.Src" alt="" draggable="false"
+             style="@ImageCss" @onerror="() => _failed = true" />
+        @if (_failed)
+        {
+            <div class="pz-piece-missing" aria-hidden="true"></div>
+        }
+        @if (HideCaption && CaptionMaskCss is string mask)
+        {
+            <div class="pz-piece-caption-mask" style="@mask" aria-hidden="true"></div>
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<TornPiece> Pieces = TornPanorama.Cut(PuzzleAssets.PieceCount);
+    private bool _failed;
+
+    /// <summary>Board slot index (0 = left, 1 = middle, 2 = right).</summary>
+    [Parameter, EditorRequired] public int SlotIndex { get; set; }
+    [Parameter] public bool HideCaption { get; set; } = true;
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter] public string? Style { get; set; }
+
+    public static TornPiece GeometryFor(int slot) => Pieces[slot];
+
+    /// <summary>Width/height of the visible postcard (without the dealer watermark strip).</summary>
+    public static double BoardAspect =>
+        PuzzleAssets.OgyPanorama.Width / (PuzzleAssets.OgyPanorama.Height * PuzzleAssets.PanoramaVisibleHeight);
+
+    private TornPiece Piece => Pieces[SlotIndex];
+
+    private string AspectCss => (BoardAspect * Piece.Width).ToString("0.####", CultureInfo.InvariantCulture);
+
+    private string ImageCss => string.Create(CultureInfo.InvariantCulture,
+        $"width:{100 / Piece.Width:0.####}%;left:{-Piece.Left / Piece.Width * 100:0.####}%;");
+
+    private string? CaptionMaskCss
+    {
+        get
+        {
+            var c = PuzzleAssets.PanoramaCaption;
+            var x1 = Math.Max(c.X1, Piece.Left);
+            var x2 = Math.Min(c.X2, Piece.Right);
+            if (x2 <= x1) return null;
+            var h = PuzzleAssets.PanoramaVisibleHeight;
+            return string.Create(CultureInfo.InvariantCulture,
+                $"left:{(x1 - Piece.Left) / Piece.Width * 100:0.###}%;width:{(x2 - x1) / Piece.Width * 100:0.###}%;top:{c.Y1 / h * 100:0.###}%;height:{(c.Y2 - c.Y1) / h * 100:0.###}%;");
+        }
+    }
+}

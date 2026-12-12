@@ -1,0 +1,33 @@
+.pz-piece-shadow {
+    filter: drop-shadow(0 4px 8px rgba(42, 33, 25, 0.28));
+}
+
+.pz-piece {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    background: var(--pz-paper-deep, #e9dcc3);
+}
+
+.pz-piece-img {
+    position: absolute;
+    top: 0;
+    height: auto;
+    max-width: none;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+}
+
+.pz-piece-missing {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(45deg, #e9dcc3 0 10px, #e2d2b4 10px 20px);
+}
+
+/* Plain paper over the printed caption, so loose pieces don't give the place away. */
+.pz-piece-caption-mask {
+    position: absolute;
+    background: #efe3c9;
+    box-shadow: 0 0 6px 4px #efe3c9;
+}

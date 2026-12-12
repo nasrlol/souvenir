@@ -1,0 +1,187 @@
+@page "/puzzles"
+@using System.Text.Json
+@using souvenir.Puzzles
+@using souvenir.Puzzles.Content
+@using souvenir.Puzzles.Contracts
+@*
+    Development preview for the puzzle subsystem (isolated from the app shell).
+    Everything "host-side" on this page (progress, next-stop navigation, the
+    event log) only simulates what the main application will do. Safe to remove
+    once the puzzles are integrated.
+
+    Flow per stop: OnCompleted (puzzle solved: record the fragment) →
+    the puzzle presents its reward → OnReadyToContinue (host shows its next action).
+*@
+<PageTitle>Puzzles · preview</PageTitle>
+
+<div class="pv">
+    <header class="pv-header">
+        <div>
+            <h1>Puzzle subsystem · preview</h1>
+            <p>Development harness. Progress, navigation and rewards here are simulated host behaviour.</p>
+        </div>
+        <nav class="pv-tabs" aria-label="Preview sections">
+            @foreach (var tab in Enum.GetValues<Tab>())
+            {
+                <button type="button" class="@(tab == _tab ? "is-active" : null)" aria-pressed="@(tab == _tab ? "true" : "false")"
+                        @onclick="() => SelectTab(tab)" data-tab="@tab">@tab</button>
+            }
+        </nav>
+        <div class="pv-controls">
+            <label title="Testing only: every puzzle behaves as if the host had restored completed progress.">
+                <input type="checkbox" data-action="simulate-restored" @bind="_simulateRestored" @bind:after="ApplySimulation" />
+                Simulate restored progress
+            </label>
+            <button type="button" @onclick="Reset" data-action="reset">Reset journey</button>
+            <button type="button" @onclick="GiveAllFragments" data-action="give-all">Give all fragments</button>
+        </div>
+    </header>
+
+    <main class="pv-main" @key="_resetKey">
+        @switch (_tab)
+        {
+            case Tab.Journey:
+                @RenderStage(_journeyStage)
+                @if (_journeyStage < 3 && _ready.Contains(StageKey(_journeyStage)))
+                {
+                    <div class="pv-next">
+                        <button type="button" @onclick="NextStage" data-action="next-stop">[Host] Walk to the next stop →</button>
+                    </div>
+                }
+                break;
+            case Tab.Ellezelles:
+                @RenderStage(0)
+                break;
+            case Tab.Flobecq:
+                @RenderStage(1)
+                break;
+            case Tab.Ogy:
+                @RenderStage(2)
+                break;
+            case Tab.Finale:
+                @RenderStage(3)
+                break;
+        }
+    </main>
+
+    <aside class="pv-host" aria-label="Simulated host state">
+        <h2>Host state (simulated)</h2>
+        <p data-host="fragments">Fragments: @(_fragments.Count == 0 ? "none" : string.Join(", ", _fragments.OrderBy(PuzzleIds.PositionOf)))</p>
+        <p data-host="finale">Finale completed: @(_finaleCompleted ? "yes" : "no")</p>
+        <p data-host="simulation">Restored-progress simulation: @(_simulateRestored ? "on" : "off")</p>
+        <h3>Event log</h3>
+        <ol class="pv-log" data-host="log">
+            @foreach (var line in _log)
+            {
+                <li>@line</li>
+            }
+        </ol>
+    </aside>
+</div>
+
+@code {
+    private enum Tab { Journey, Ellezelles, Flobecq, Ogy, Finale }
+
+    private static readonly JsonSerializerOptions LogJson = new() { WriteIndented = false };
+
+    private readonly HashSet<string> _fragments = [];
+    private readonly HashSet<string> _ready = [];
+    private readonly List<string> _log = [];
+    private Tab _tab = Tab.Journey;
+    private int _journeyStage;
+    private int _resetKey;
+    private bool _finaleCompleted;
+    private bool _simulateRestored;
+
+    private bool Done(string fragmentId) => _simulateRestored || _fragments.Contains(fragmentId);
+
+    private static string StageKey(int stage) => stage switch
+    {
+        0 => PuzzleIds.Ellezelles,
+        1 => PuzzleIds.Flobecq,
+        2 => PuzzleIds.Ogy,
+        _ => PuzzleIds.FinalePuzzle,
+    };
+
+    private RenderFragment RenderStage(int stage) => stage switch
+    {
+        0 => @<EllezellesPuzzle AlreadyCompleted="@Done(PuzzleIds.EllezellesFragment)" CollectedFragmentIds="_fragments"
+                                OnCompleted="HandleStopCompleted" OnReadyToContinue="@(() => HandleReady(0))" />,
+        1 => @<FlobecqPuzzle AlreadyCompleted="@Done(PuzzleIds.FlobecqFragment)" CollectedFragmentIds="_fragments"
+                             OnCompleted="HandleStopCompleted" OnReadyToContinue="@(() => HandleReady(1))" />,
+        2 => @<OgyPuzzle AlreadyCompleted="@Done(PuzzleIds.OgyFragment)" CollectedFragmentIds="_fragments"
+                         OnCompleted="HandleStopCompleted" OnReadyToContinue="@(() => HandleReady(2))" />,
+        _ => @<text>
+                 <FinalePuzzle CollectedFragmentIds="_fragments" AlreadyCompleted="_simulateRestored"
+                               OnCompleted="HandleFinaleCompleted" OnReadyToContinue="@(() => HandleReady(3))" />
+                 @if (_ready.Contains(StageKey(3)))
+                 {
+                     <div class="pv-host-next" data-host="after-finale">
+                         [Host] Ready to continue → the main app would now hand over to the cinematic reward
+                         (Ogy video, owned by the video teammate), the reward presentation and the Lessines teaser.
+                     </div>
+                 }
+             </text>,
+    };
+
+    private void SelectTab(Tab tab)
+    {
+        _tab = tab;
+        _ready.Clear();
+        _resetKey++;
+    }
+
+    private void NextStage()
+    {
+        _journeyStage++;
+        _log.Add($"{Now} host navigated to stage {_journeyStage + 1}");
+    }
+
+    /// <summary>A genuinely fresh journey: no fragments, no finale, no simulation.</summary>
+    private void Reset()
+    {
+        _fragments.Clear();
+        _ready.Clear();
+        _finaleCompleted = false;
+        _simulateRestored = false;
+        _journeyStage = 0;
+        _resetKey++;
+        _log.Clear();
+        _log.Add($"{Now} host reset (fresh journey)");
+    }
+
+    private void ApplySimulation()
+    {
+        _ready.Clear();
+        _resetKey++;
+        _log.Add($"{Now} restored-progress simulation {(_simulateRestored ? "on" : "off")}");
+    }
+
+    private void GiveAllFragments()
+    {
+        foreach (var id in PuzzleIds.FragmentsInOrder) _fragments.Add(id);
+        _ready.Clear();
+        _resetKey++;
+        _log.Add($"{Now} host granted all fragments (testing)");
+    }
+
+    private void HandleStopCompleted(PuzzleCompletedArgs args)
+    {
+        // Host-side de-duplication by fragment id (the puzzles also guard themselves).
+        var isNew = _fragments.Add(args.FragmentId);
+        _log.Add($"{Now} OnCompleted {JsonSerializer.Serialize(args, LogJson)}{(isNew ? "" : " (duplicate ignored)")}");
+    }
+
+    private void HandleFinaleCompleted(FinaleCompletedArgs args)
+    {
+        _log.Add($"{Now} OnFinaleCompleted {JsonSerializer.Serialize(args, LogJson)}{(_finaleCompleted ? " (duplicate ignored)" : "")}");
+        _finaleCompleted = true;
+    }
+
+    private void HandleReady(int stage)
+    {
+        if (_ready.Add(StageKey(stage))) _log.Add($"{Now} OnReadyToContinue ({StageKey(stage)})");
+    }
+
+    private static string Now => DateTime.Now.ToString("HH:mm:ss");
+}
