@@ -18,14 +18,14 @@ export function open(id, root, slug, photos, heading) {
     const frame = root.querySelector(".history-frame");
     const slider = frame.querySelector(".date-slider");
     const canvas = frame.querySelector("canvas");
-    let viewer, animation, speaking=false, previous=0;
+    let viewer, animation, speaking=false, previous=0, settlingUntil=0;
     root.scrollTop = 0;
     frame.dataset.state = "loading";
 
     function draw(now=0) {
         animation = 0;
         if (signal.aborted || !viewer) return;
-        if (speaking && frame.dataset.camera !== "eyes") {
+        if ((speaking || now<settlingUntil) && frame.dataset.camera !== "eyes") {
             invalidate();
             if (now-previous<40) return;
             previous=now;
@@ -107,15 +107,15 @@ export function open(id, root, slug, photos, heading) {
                     camera("guide");
                     delete root.dataset.initial;
                 }
-                stationNarrators.set(canvas,level=>{
+                stationNarrators.set(canvas,readVoice=>{
                     if (frame.dataset.camera!=="eyes" && frame.dataset.camera!=="guide") camera("guide");
                     speaking=!matchMedia("(prefers-reduced-motion: reduce)").matches;
-                    viewer.speak(speaking ? level : null);
+                    settlingUntil=viewer.speak(speaking ? readVoice : null);
                     invalidate();
                     return ()=>{
                         if (signal.aborted) return;
                         speaking=false;
-                        viewer.speak(null);
+                        settlingUntil=viewer.speak(null);
                         invalidate();
                     };
                 });

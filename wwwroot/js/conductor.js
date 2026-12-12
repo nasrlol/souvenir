@@ -1,37 +1,18 @@
 import { conductor, stationNarrators } from "./history/guide.js";
+import { entrance } from "./entrance.js";
 
-let removeStage;
+let active;
 
-// Project Gaston's salute from the portrait to the platform, with the cap
-// above the rim before his boots clear the circle. Reverse the arc on return.
-function hop(canvas, portrait, returning) {
-    const from = portrait.getBoundingClientRect();
-    const to = canvas.getBoundingClientRect();
-    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-    const dy = from.top + from.height / 2 - (to.top + .17 * to.height);
-    const size = Math.min(1, from.width * 4.1 / to.height);
-    const frames = [];
-    for (let i=0; i<=32; i++) {
-        const t=i/32, p=t*t*(3-2*t);
-        const arc=4*t*(1-t);
-        const y=dy*(1-p)-arc*Math.min(98,to.height*.27);
-        const scale=size+(1-size)*p+arc*.16;
-        const radius=from.width/(size*2)+to.height*.96*t;
-        frames.push({
-            transform:`translate(${dx*(1-p)}px,${y}px) rotate(${arc*Math.sign(dx)*9}deg) scale(${scale})`,
-            clipPath:`circle(${radius}px at 50% 17%)`
-        });
-    }
-    return canvas.animate(frames,{duration:returning ? 400 : 660, direction:returning?"reverse":"normal",fill:"both"});
-}
-
-export function present(slug, level) {
-    removeStage?.();
+export function present(slug, readVoice) {
     const frame = document.querySelector(".station-history .history-frame.model, .ride:not([inert]):not([hidden]) .viewport");
     const narrate=stationNarrators.get(frame?.querySelector("canvas"));
-    if(narrate) return narrate(level);
     const host = frame?.parentElement;
     const stage = host?.querySelector(".guide-stage");
+    // Tapping Listen again on the way back reverses the existing performance.
+    if (!narrate && active && stage===active.stage && slug===active.slug && !frame.classList.contains("riding"))
+        return active.resume(readVoice);
+    active?.dispose();
+    if (narrate) return narrate(readVoice);
     const portrait = host?.querySelector(".listen img, .platform button img, .guide-invite img");
     if (!stage || !portrait || !frame.clientWidth || frame.classList.contains("riding")) return;
     const scene = stage.querySelector(".guide-scene");
@@ -42,10 +23,13 @@ export function present(slug, level) {
     const controller = new AbortController();
     const {signal} = controller;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let mesh, frameId, flight, returned, started, previous=0, closing=false, zoom=0, angle=0, drag;
+    const travel = entrance(stage, actor, portrait);
+    const stillPose = {weight:0,bend:0,flight:0,zoom:1};
+    let mesh, frameId, previous=0, closing=false, angle=0, drag, sample, settled=false;
     const layout = () => {
         stage.style.top=frame.offsetTop+"px";
         stage.style.height=frame.clientHeight+"px";
+        if (!reduced) travel.measure(frame);
     };
     const resize = new ResizeObserver(layout);
 
@@ -53,33 +37,55 @@ export function present(slug, level) {
         if (signal.aborted) return;
         controller.abort();
         cancelAnimationFrame(frameId);
-        clearTimeout(returned);
-        flight?.cancel();
         resize.disconnect();
         mesh?.dispose();
         gl.getExtension("WEBGL_lose_context")?.loseContext();
         scene.replaceChildren();
-        stage.classList.remove("on-stage","window-seat","returning");
+        stage.classList.remove("on-stage","window-seat","returning","arriving");
+        stage.style.removeProperty("--platform");
+        stage.style.removeProperty("--contact");
         portrait.classList.remove("away");
-        if (removeStage === dispose) removeStage = null;
+        if (active?.dispose===dispose) active=null;
     }
-    removeStage = dispose;
+    function leave() {
+        if (signal.aborted || !mesh || reduced || document.hidden || !stage.isConnected ||
+            host.inert || host.hidden || frame.classList.contains("riding")) return dispose();
+        closing=true;
+        settled=false;
+        travel.reverse(true);
+    }
+    function resume(next) {
+        readVoice=next;
+        closing=false;
+        travel.reverse(false);
+        return leave;
+    }
+    active = {stage,slug,dispose,resume};
     actor.addEventListener("webglcontextlost",dispose,{signal});
     window.addEventListener("pagehide",dispose,{signal});
+    document.addEventListener("visibilitychange",()=>{ if (document.hidden) dispose(); },{signal});
 
     function animate(now) {
-        if (!stage.isConnected || document.hidden || host.inert || host.hidden) return dispose();
+        if (!stage.isConnected || document.hidden || host.inert || host.hidden || frame.classList.contains("riding"))
+            return dispose();
         frameId=requestAnimationFrame(animate);
-        if (now-previous < 31) return;
+        // Follow the display during the jump and camera move. Once seated,
+        // cap the small character pass at 30 Hz, keeping the platform still.
+        if (settled && !drag && now-previous<31) return;
+        const dt=Math.max(0,now-previous)*.001;
         previous=now;
-        const time=(now-started)*.001;
-        const landing=Math.max(0,1-Math.abs(time-.70)*8);
-        // Let him land before moving in to hear the story. No station geometry
-        // is rebuilt or redrawn during the announcement.
-        const k=Math.max(0,Math.min(1,(time-1.1)*.84));
-        const turned=drag || Math.abs(angle)>.04;
-        zoom=closing || turned ? Math.max(0,zoom-.14) : slug === "lessines" ? 1 : k*k*(3-2*k);
-        mesh.draw(time,closing ? 0 : level(),landing,zoom,angle);
+        const turned=!!drag || Math.abs(angle)>.04;
+        const pose=travel.step(now,turned);
+        if (pose.done) return dispose();
+        if (!closing) sample=readVoice();
+        else if (sample) {
+            // Let an unfinished blink or nod resolve as the voice fades.
+            sample.time+=dt;
+            sample.level*=Math.exp(-23*dt);
+            sample.stress*=Math.exp(-9*dt);
+        }
+        mesh.draw(sample,pose,angle);
+        settled=!closing && pose.weight===1 && (turned ? pose.zoom<.001 : pose.zoom>.999);
     }
 
     async function enter() {
@@ -116,9 +122,14 @@ export function present(slug, level) {
         layout();
         resize.observe(frame);
         stage.classList.add("on-stage");
-        portrait.classList.add("away");
-        started=performance.now();
-        mesh.draw(0,0,0,reduced || slug === "lessines" ? 1 : 0);
+        if (reduced) {
+            portrait.classList.add("away");
+            mesh.draw(null,stillPose);
+        } else {
+            // Warm up the shader before the first timed frame.
+            mesh.draw(null,travel.step());
+            frameId=requestAnimationFrame(animate);
+        }
         scene.addEventListener("pointerdown",e=>{
             if (!e.isPrimary || e.button !== 0) return;
             scene.setPointerCapture(e.pointerId);
@@ -127,13 +138,9 @@ export function present(slug, level) {
         scene.addEventListener("pointermove",e=>{
             if (!drag || !scene.hasPointerCapture(e.pointerId)) return;
             angle=drag.angle+(e.clientX-drag.x)*.016;
-            if(reduced) mesh.draw(0,0,0,0,angle);
+            if (reduced) { stillPose.zoom=0; mesh.draw(null,stillPose,angle); }
         },{signal});
         scene.addEventListener("lostpointercapture",()=>{drag=null;},{signal});
-        if (!reduced) {
-            flight=hop(actor,portrait,false);
-            frameId=requestAnimationFrame(animate);
-        }
     }
     enter().catch(error => {
         if (!signal.aborted) {
@@ -141,13 +148,5 @@ export function present(slug, level) {
             dispose();
         }
     });
-    return () => {
-        if (signal.aborted || !mesh || reduced || document.hidden || !stage.isConnected ||
-            host.inert || host.hidden || frame.classList.contains("riding")) return dispose();
-        closing=true;
-        stage.classList.add("returning");
-        flight?.cancel();
-        flight=hop(actor,portrait,true);
-        returned=setTimeout(dispose,410);
-    };
+    return leave;
 }

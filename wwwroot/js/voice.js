@@ -6,21 +6,28 @@ let current;
 const unavailable = "Gaston’s voice is unavailable. Select Read story to follow along.";
 
 // Read the playback clock directly so stalls and seeks cannot shift the mouth.
-export function speechLevel() {
-    if (!current || document.hidden) return 0;
-    const { audio, envelope, synth } = current;
+// The jaw follows syllables, while the brows follow a broader vocal accent.
+function readVoice() {
+    if (!current || document.hidden) return;
+    const { audio, envelope, synth, sample } = current;
+    sample.level=sample.stress=0;
+    sample.time = audio?.currentTime ?? (performance.now()-current.started)*.001;
     if (synth) {
-        if (synth.paused || synth.speaking === false) return 0;
+        if (synth.paused || synth.speaking === false) return sample;
         // The device voice exposes no samples. Use a gentle four-beat cadence.
-        const t = performance.now() - current.started;
-        return (1 - Math.cos(t * .026)) * (.16 + .06 * Math.sin(t * .006));
+        sample.stress = .32 + .12 * Math.sin(sample.time * 6);
+        sample.level = (1 - Math.cos(sample.time * 26)) * .5 * sample.stress;
+        return sample;
     }
-    if (!audio || !envelope || audio.paused || audio.ended || audio.seeking || audio.readyState < 3) return 0;
-    const t = Math.max(0, audio.currentTime * fps - .5);
+    if (!audio || !envelope || audio.paused || audio.ended || audio.seeking || audio.readyState < 3) return sample;
+    const t = Math.max(0, sample.time * fps - .5);
     const i = Math.floor(t);
-    if (i + 1 >= envelope.length) return 0;
+    if (i + 1 >= envelope.length) return sample;
     const a = envelope.charCodeAt(i);
-    return (a - 65 + (envelope.charCodeAt(i + 1) - a) * (t - i)) / 25;
+    sample.level = (a - 65 + (envelope.charCodeAt(i + 1) - a) * (t - i)) / 25;
+    for (let j=Math.max(0,i-4); j<=Math.min(i+4,envelope.length-1); j++)
+        sample.stress += (envelope.charCodeAt(j)-65) * (5-Math.abs(t-j)) / 625;
+    return sample;
 }
 
 function notify(job, playing, error = null) {
@@ -94,12 +101,12 @@ function deviceSpeech(job, text, french) {
 export function joinStory(slug, narrate) {
     if (!current || current.slug !== slug) return;
     current.leave?.();
-    current.leave = narrate(speechLevel);
+    current.leave = narrate(readVoice);
 }
 
 export function playVoice(ref, text, slug, french = true) {
     stopVoice();
-    const job = { ref, slug };
+    const job = { ref, slug, sample:{french}, started:performance.now() };
     if (!text || document.hidden) return notify(job, false);
     current = job;
     document.addEventListener("visibilitychange", hide);
@@ -107,7 +114,7 @@ export function playVoice(ref, text, slug, french = true) {
     notify(job, true);
     // Load the optional graphics independently so narration can begin immediately.
     if (slug) import("./conductor.js").then(({ present }) => {
-        if (current === job && !job.leave) job.leave = present(slug, speechLevel);
+        if (current === job && !job.leave) job.leave = present(slug, readVoice);
     }).catch(() => {});
     const fallback = () => deviceSpeech(job, text, french);
     if (!slug || !window.Audio) return fallback();

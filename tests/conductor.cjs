@@ -7,6 +7,43 @@ const button = (page, name) => page.getByRole("button", {name, exact:true});
 const tap = (page, name) => button(page, name).tap();
 const frame = page => page.locator('.history-frame[data-state="ready"][data-camera="guide"] canvas');
 
+async function interruptions(page) {
+    await open(page,"ride=1&station=lessines");
+    await page.locator("#cab[data-painted]").waitFor();
+    const actor=page.locator(".window-seat .guide-actor");
+    await tap(page,"Listen to Gaston");
+    const first=await actor.elementHandle();
+    await page.waitForFunction(el=>Number(el.closest(".guide-stage").style.getPropertyValue("--platform"))>.32, first);
+    await tap(page,"Stop story");
+    await page.locator(".guide-stage.returning").waitFor();
+    await tap(page,"Listen to Gaston");
+    await page.locator(".guide-stage.on-stage:not(.arriving,.returning)").waitFor();
+    // The conductor defaults to French even when the controls are in English.
+    await tap(page,"Change narration language, currently French");
+    await page.waitForFunction(()=>{
+        const track=window.voices.at(-1);
+        return !track?.paused && track?.src.endsWith("/voice/lessines.mp3");
+    });
+    assert(await first.evaluate(el=>el===document.querySelector(".guide-actor")),
+        "A rapid replay or language change should reuse Gaston’s canvas");
+    assert.equal(await page.evaluate(()=>window.voices.filter(track=>!track.paused).length),1);
+    await first.dispose();
+    await tap(page,"Stop story");
+    await actor.waitFor({state:"detached"});
+    assert.equal(await page.locator(".listen img.away").count(),0);
+
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await tap(page,"Listen to Gaston");
+    await actor.waitFor();
+    assert.equal(await actor.evaluate(el=>el.style.transform),"");
+    const still=await actor.screenshot();
+    await page.waitForTimeout(380);
+    assert.deepEqual(await actor.screenshot(),still,"Reduced motion keeps a static portrait");
+    await tap(page,"Stop story");
+    await actor.waitFor({state:"detached"});
+    await page.emulateMedia({reducedMotion:"no-preference"});
+}
+
 async function platform(page) {
     await open(page, "view=gaston&station=flobecq");
     const model = frame(page);
@@ -93,9 +130,10 @@ async function betweenStations(page) {
         };
     });
     try {
+        await interruptions(page);
         await platform(page);
         await betweenStations(page);
         assert.deepEqual(errors,[]);
-        console.log("Gaston’s orbit and eye-level views, uninterrupted narration, cab return and mid-ride stops passed.");
+        console.log("Replays, language changes, reduced motion, orbit, uninterrupted narration and mid-ride stops passed.");
     } finally { await browser.close(); }
 })();

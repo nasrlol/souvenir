@@ -98,29 +98,28 @@ body{margin:0;background:#ede7d6;color:var(--ink);font:400 16px Inter,system-ui,
 .listen[aria-pressed=true]{border-color:var(--red);box-shadow:0 0 0 4px #f6a1a74d}
 .guide-stage{display:none;position:absolute;inset:auto 0;z-index:3;pointer-events:none}
 .guide-stage.on-stage{display:block}
-.guide-scene{position:absolute;inset:0;background:linear-gradient(#689fcf,#f7dfb3 52%,#cfb991);isolation:isolate;pointer-events:auto;touch-action:pan-y;cursor:grab}
+.guide-scene{position:absolute;inset:0;isolation:isolate;pointer-events:auto;touch-action:pan-y;cursor:grab}
 .guide-stage.returning .guide-scene{pointer-events:none}
-.guide-platform{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.guide-actor{position:absolute;top:0;left:50%;height:100%;width:auto;translate:-50% 0;transform-origin:50% 17%;z-index:1}
+.guide-platform{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:linear-gradient(#689fcf,#f7dfb3 52%,#cfb991)}
+.guide-platform,.guide-scene::before{opacity:var(--platform,1)}
+.guide-actor{position:absolute;top:0;left:50%;height:100%;width:auto;translate:-50% 0;transform-origin:50% 17%;z-index:1;pointer-events:none}
 .guide-scene::before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 48px #29140142;z-index:1}
-.guide-scene::after{content:"";position:absolute;bottom:3.7%;left:50%;width:36%;height:5%;background:radial-gradient(closest-side,#37291ba6,transparent);transform:translateX(-44%);z-index:0;opacity:0}
-.window-seat .guide-scene{background:linear-gradient(90deg,#2c180ea3,transparent 25% 75%,#2c180ea3)}
-.window-seat .guide-scene::before{z-index:2;box-shadow:inset 0 0 0 7px #562f18,inset 0 0 0 10px #d3a657,inset 0 0 0 13px #643c21,inset 0 0 44px #2b1408a3}
+.guide-scene::after{content:"";position:absolute;bottom:3.7%;left:50%;width:36%;height:5%;background:radial-gradient(closest-side,#37291ba6,transparent);transform:translateX(-44%);z-index:0;opacity:var(--contact,0)}
+.window-seat .guide-scene::after{display:none}
+.window-seat .guide-scene::before{background:linear-gradient(90deg,#2c180ea3,transparent 25% 75%,#2c180ea3);z-index:2;box-shadow:inset 0 0 0 7px #562f18,inset 0 0 0 10px #d3a657,inset 0 0 0 13px #643c21,inset 0 0 44px #2b1408a3}
 .journey .guide-close{display:grid;place-items:center;position:absolute;right:13px;top:12px;width:44px;height:44px;font:400 27px/1 Inter,system-ui;background:var(--paper);color:var(--rust);border:0;border-radius:50%;box-shadow:0 2px 6px #231f2033;pointer-events:auto}
 .ride .guide-explore{position:absolute;bottom:12px;left:13px;border-radius:24px;padding:0 12px;font-size:13px;background:var(--paper);box-shadow:0 2px 6px #231f2033;pointer-events:auto}
 .guide-explore svg{color:var(--rust)}
-.guide-stage.returning button{display:none}
-.ride:has(.on-stage) .viewport :is(.controls,.sound,.time-tools,.stop-here,.atlas nav){visibility:hidden}
+.guide-stage:is(.arriving,.returning) button,
+.ride:has(.on-stage:not(.returning.arriving)) .viewport :is(.controls,.sound,.time-tools,.stop-here,.atlas nav){opacity:0;visibility:hidden;pointer-events:none}
 .guide-stage.on-stage~.view-controls,.view-content:has(.on-stage) .history-frame{pointer-events:none}
 .away{opacity:0}
-.station .listen:has(.away) svg{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:38px;height:38px}
+.station .listen:has(.away) svg{bottom:calc(50% - 19px);right:calc(50% - 19px);width:38px;height:38px}
 @media(prefers-reduced-motion:no-preference){
-    .guide-platform{animation:appear-platform .35s ease-out}
-    .on-stage:not(.window-seat) .guide-scene::after{animation:footfall 1.65s both}
-    .guide-stage.returning .guide-platform{opacity:0;transition:opacity .38s}
+    .listen img,.platform button img,.guide-invite img{transition:opacity .12s}
+    .station .listen svg{transition:bottom .15s,right .15s,width .15s,height .15s}
+    .guide-stage button,.ride .viewport :is(.controls,.sound,.time-tools,.stop-here,.atlas nav){transition:opacity .18s,visibility .18s}
 }
-@keyframes appear-platform{from{opacity:0}to{opacity:1}}
-@keyframes footfall{0%,30%,100%{opacity:0}40%,68%{opacity:1}}
 .narration{margin:3px 0 6px}
 .narration button{font-size:12.5px;font-weight:500;color:#615e2b}
 .narration .script{align-items:flex-start;flex-direction:column;gap:3px}

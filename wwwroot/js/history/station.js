@@ -1,6 +1,7 @@
 import { Mesh } from "./mesh.js";
 import { grounds } from "./grounds.js";
 import { conductor } from "./guide.js";
+import { ease } from "./gestures.js";
 
 const stations = {
     ellezelles: () => import("./ellezelles.js"),
@@ -159,7 +160,8 @@ export async function station(canvas, slug, signal, withGuide = false) {
     const [gx, gy, gz] = actor?.gaze ?? [0,1.54,0];
     const eyeX = gx*Math.cos(heading)+gz*Math.sin(heading);
     const eyeZ = gz*Math.cos(heading)-gx*Math.sin(heading);
-    let yaw, elevation, scale, subject = "station", speech, start;
+    const pose={zoom:0,weight:0,bend:0,flight:0};
+    let yaw, elevation, scale, subject = "station", speech, sample, release=0;
     function reset() {
         yaw = subject === "eyes" ? heading+Math.PI : subject === "guide" ? heading :
             slug === "ogy" ? .69 : -.48;
@@ -173,7 +175,11 @@ export async function station(canvas, slug, signal, withGuide = false) {
     reset();
     return {
         reset, focus, hasGuide:!!actor,
-        speak(level) { speech=level; start=performance.now(); },
+        speak(readVoice) {
+            speech=readVoice;
+            release=performance.now();
+            return speech || !sample ? 0 : release+320;
+        },
         move(dx,dy) {
             yaw -= dx*.009;
             const min=subject==="station"?-.065:subject==="eyes"?-1.24:-.32;
@@ -211,7 +217,12 @@ export async function station(canvas, slug, signal, withGuide = false) {
             gl.uniform1i(uniforms.conductorPresent,actor ? 1 : 0);
             camera(uniforms);
             gl.drawArrays(gl.TRIANGLES,0,count);
-            if (actor && !eyes) actor.draw(speech ? (performance.now()-start)/1000:0, speech?.() ?? 0,0,0,heading,camera);
+            if (actor && !eyes) {
+                if (speech) sample=speech();
+                pose.weight=speech ? 1 : 1-ease(0,320,performance.now()-release);
+                if (!pose.weight) sample=null;
+                actor.draw(sample,pose,heading,camera);
+            }
         },
         dispose(releaseContext = true) {
             actor?.dispose();
