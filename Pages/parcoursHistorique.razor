@@ -1,39 +1,53 @@
 @page "/parcours-historique"
 @inject IJSRuntime JS
-@implements IDisposable
+@inject HttpClient Http
+@implements IAsyncDisposable
 
-<!-- 1. POP-UP INTERACTIVE (S'ouvre quand le visiteur touche une photo ou une vidéo) -->
+<!-- BANDEAU HAUT : Ville détectée + Radar de distance en temps réel -->
+<div style="position: fixed; top: 15px; left: 5%; width: 90%; z-index: 999; background: rgba(0,0,0,0.85); color: white; padding: 12px 15px; border-radius: 12px; font-family: sans-serif; box-sizing: border-box;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-weight: bold; font-size: 15px;">
+            @(gpsActif ? $"📍 {villeActuelle.ToUpper()}" : "📡 Recherche du signal GPS...")
+        </span>
+        @if (monumentProche != null)
+        {
+            <span style="background: #28a745; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">
+                @monumentProche.Nom : @distanceProcheMeters m
+            </span>
+        }
+    </div>
+</div>
+
+<!-- POP-UP INTERACTIVE AU TOUCHER -->
 @if (lieuSelectionne != null)
 {
-    <div style="position: fixed; top: 12%; left: 5%; width: 90%; z-index: 1000; background: rgba(255, 255, 255, 0.96); color: #1a1a1a; padding: 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-family: sans-serif; box-sizing: border-box;">
+    <div style="position: fixed; top: 15%; left: 5%; width: 90%; z-index: 1000; background: rgba(255, 255, 255, 0.96); color: #1a1a1a; padding: 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-family: sans-serif; box-sizing: border-box;">
         <div style="display: flex; justify-content: space-between; align-items: center;">
             <span style="background: #0078D4; color: white; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: bold;">
-                Époque : @lieuSelectionne.Annee
+                @lieuSelectionne.Ville.ToUpper() • @lieuSelectionne.Annee
             </span>
-            <button @onclick="FermerFiche" style="background: #eee; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; font-weight: bold; cursor: pointer;">✕</button>
+            <button @onclick="FermerFiche" style="background: #eee; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; font-weight: bold;">✕</button>
         </div>
-        
         <h3 style="margin: 12px 0 8px 0; font-size: 20px;">@lieuSelectionne.Nom</h3>
-        <p style="font-size: 15px; line-height: 1.5; color: #444; margin-bottom: 15px;">@lieuSelectionne.Description</p>
+        <p style="font-size: 15px; line-height: 1.5; color: #444; margin-bottom: 15px;">Archive historique de @lieuSelectionne.Ville (@lieuSelectionne.Annee).</p>
         
         @if (estSelectionVideo)
         {
-            <button @onclick="() => BasculerSonVideo(lieuSelectionne.Id)" style="width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer;">
+            <button @onclick="() => BasculerSonVideo(lieuSelectionne.Id)" style="width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold;">
                 🔊 Activer / Couper le son d'archive
             </button>
         }
     </div>
 }
 
-<!-- 2. PANNEAU DE CONTRÔLE BAS (Curseur Avant/Après + Lancement Vidéo) -->
+<!-- PANNEAU DE CONTRÔLE BAS -->
 <div style="position: fixed; bottom: 20px; left: 5%; width: 90%; z-index: 999; background: rgba(0, 0, 0, 0.82); color: white; padding: 15px; border-radius: 14px; font-family: sans-serif; box-sizing: border-box;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
         <span style="font-size: 14px;">Passé : <strong>@(Math.Round(opacity * 100))%</strong></span>
-        <button @onclick="LancerToutesLesVideos" style="padding: 8px 14px; border-radius: 8px; border: none; background: #0078D4; color: white; font-size: 14px; font-weight: bold; cursor: pointer;">
+        <button @onclick="LancerToutesLesVideos" style="padding: 8px 14px; border-radius: 8px; border: none; background: #0078D4; color: white; font-size: 14px; font-weight: bold;">
             ▶️ Lancer les vidéos
         </button>
     </div>
-    
     <div style="display: flex; align-items: center; gap: 10px; font-size: 12px;">
         <span>Présent</span>
         <input type="range" min="0" max="1" step="0.05" value="@opacityStr" @oninput="ChangerOpacite" style="flex: 1;" />
@@ -41,20 +55,21 @@
     </div>
 </div>
 
-<!-- 3. SCÈNE DE RÉALITÉ AUGMENTÉE (Remplie automatiquement par arInterop.js) -->
+<!-- SCÈNE AR -->
 <a-scene vr-mode-ui="enabled: false"
          arjs="sourceType: webcam; videoTexture: true; debugUIEnabled: false;"
          renderer="antialias: true; alpha: true"
          style="width: 100vw; height: 100vh;">
-
     <a-assets></a-assets>
-
-    <!-- Caméra GPS + Curseur tactile pour cliquer sur les médias -->
     <a-camera gps-new-camera="gpsMinDistance: 5" cursor="rayOrigin: mouse" raycaster="objects: .cliquable"></a-camera>
-
 </a-scene>
 
 @code {
+    private bool gpsActif = false;
+    private string villeActuelle = "";
+    private PointHistorique? monumentProche;
+    private int distanceProcheMeters = 0;
+
     private double opacity = 0.85;
     private string opacityStr => opacity.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -62,93 +77,140 @@
     private bool estSelectionVideo = false;
     private DotNetObjectReference<ParcoursHistorique>? objRef;
 
+    private List<PointHistorique> ToutesLesPhotos = new();
+    private List<PointHistorique> ToutesLesVideos = new();
+
     public class PointHistorique
     {
         public int Id { get; set; }
+        public string Ville { get; set; } = "";
         public string Nom { get; set; } = "";
         public string Annee { get; set; } = "";
-        public string Description { get; set; } = "";
         public double Latitude { get; set; }
         public double Longitude { get; set; }
-        public string Url { get; set; } = "";
+        public string NomFichier { get; set; } = "";
         public int Largeur { get; set; } = 15;
         public int Hauteur { get; set; } = 10;
+
+        public string UrlImage => $"/images/{Ville.ToLower()}/{NomFichier}";
+        public string UrlVideo => $"/videos/{Ville.ToLower()}/{NomFichier}";
     }
 
-    // Dossier /images/
-    private List<PointHistorique> Photos = new()
+    // 1. Chargement automatique des dossiers via l'index généré par Visual Studio
+    protected override async Task OnInitializedAsync()
     {
-        new PointHistorique 
-        { 
-            Id = 1, 
-            Nom = "Beffroi de Courtrai", 
-            Annee = "1905",
-            Description = "Vue des anciennes halles aux draps accolées au beffroi avant leur destruction.",
-            Latitude = 50.8280, 
-            Longitude = 3.2649, 
-            Url = "/images/beffroi-1905.jpg",
-            Largeur = 15,
-            Hauteur = 10
-        }
-    };
+        try
+        {
+            var cheminsFichiers = await Http.GetFromJsonAsync<List<string>>("data/index-medias.json");
 
-    // Dossier /videos/
-    private List<PointHistorique> Videos = new()
-    {
-        new PointHistorique 
-        { 
-            Id = 1, 
-            Nom = "Grand-Place animée", 
-            Annee = "1920",
-            Description = "Scène de vie quotidienne et marché hebdomadaire filmés au début du XXe siècle.",
-            Latitude = 50.8276, 
-            Longitude = 3.2645, 
-            Url = "/videos/place-1920.mp4",
-            Largeur = 16,
-            Hauteur = 9
-        }
-    };
+            if (cheminsFichiers != null)
+            {
+                int idPhoto = 1;
+                int idVideo = 1;
 
+                foreach (var cheminBrut in cheminsFichiers)
+                {
+                    var cheminPropre = cheminBrut.Replace("\\", "/");
+                    var parties = cheminPropre.Split('/');
+
+                    // Format attendu : nomville/Nom-Lieu_Annee_Latitude_Longitude.ext
+                    if (parties.Length >= 2)
+                    {
+                        string ville = parties[0].ToLower();
+                        string nomFichier = parties[1];
+                        string nomSansExt = Path.GetFileNameWithoutExtension(nomFichier);
+                        var infos = nomSansExt.Split('_');
+
+                        if (infos.Length >= 4 &&
+                            double.TryParse(infos[2], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lat) &&
+                            double.TryParse(infos[3], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lon))
+                        {
+                            bool estVideo = nomFichier.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase);
+
+                            var point = new PointHistorique
+                            {
+                                Id = estVideo ? idVideo++ : idPhoto++,
+                                Ville = ville,
+                                Nom = infos[0].Replace("-", " "),
+                                Annee = infos[1],
+                                Latitude = lat,
+                                Longitude = lon,
+                                NomFichier = nomFichier,
+                                Largeur = estVideo ? 16 : 15,
+                                Hauteur = estVideo ? 9 : 10
+                            };
+
+                            if (estVideo)
+                                ToutesLesVideos.Add(point);
+                            else
+                                ToutesLesPhotos.Add(point);
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Erreur lors du chargement de l'index média : {ex.Message}");
+        }
+    }
+
+    // 2. Démarrage du suivi GPS en continu dès l'affichage
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             objRef = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("arHistorique.initialiserScene", Photos, Videos, opacity, objRef);
+            await JS.InvokeVoidAsync("arHistorique.demarrerSuiviGps", objRef);
         }
     }
 
+    // 3. Mise à jour en direct selon les déplacements GPS
     [JSInvokable]
-    public void OnMediaClique(int id, bool estVideo)
+    public async Task OnPositionGpsMiseAJour(double latUtilisateur, double lonUtilisateur)
     {
-        estSelectionVideo = estVideo;
-        lieuSelectionne = estVideo
-            ? Videos.FirstOrDefault(v => v.Id == id)
-            : Photos.FirstOrDefault(p => p.Id == id);
+        gpsActif = true;
+        var tousLesLieux = ToutesLesPhotos.Concat(ToutesLesVideos).ToList();
+
+        var plusProche = tousLesLieux
+            .Select(l => new { Lieu = l, Distance = CalculerDistanceMetres(latUtilisateur, lonUtilisateur, l.Latitude, l.Longitude) })
+            .OrderBy(x => x.Distance)
+            .FirstOrDefault();
+
+        if (plusProche != null)
+        {
+            monumentProche = plusProche.Lieu;
+            distanceProcheMeters = (int)Math.Round(plusProche.Distance);
+
+            if (!villeActuelle.Equals(plusProche.Lieu.Ville, StringComparison.OrdinalIgnoreCase))
+            {
+                villeActuelle = plusProche.Lieu.Ville;
+                await ChargerMediasDeLaVille();
+            }
+        }
 
         StateHasChanged();
     }
 
-    private void FermerFiche() => lieuSelectionne = null;
-
-    private async Task ChangerOpacite(ChangeEventArgs e)
+    private async Task ChargerMediasDeLaVille()
     {
-        if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double val))
-        {
-            opacity = val;
-            await JS.InvokeVoidAsync("arHistorique.changerOpacite", opacity);
-        }
+        var photosVille = ToutesLesPhotos
+            .Where(p => p.Ville.Equals(villeActuelle, StringComparison.OrdinalIgnoreCase))
+            .Select(p => new { p.Id, p.Latitude, p.Longitude, p.Largeur, p.Hauteur, Url = p.UrlImage })
+            .ToList();
+
+        var videosVille = ToutesLesVideos
+            .Where(v => v.Ville.Equals(villeActuelle, StringComparison.OrdinalIgnoreCase))
+            .Select(v => new { v.Id, v.Latitude, v.Longitude, v.Largeur, v.Hauteur, Url = v.UrlVideo })
+            .ToList();
+
+        await JS.InvokeVoidAsync("arHistorique.initialiserScene", photosVille, videosVille, opacity, objRef);
     }
 
-    private async Task LancerToutesLesVideos()
+    private double CalculerDistanceMetres(double lat1, double lon1, double lat2, double lon2)
     {
-        await JS.InvokeVoidAsync("arHistorique.lancerVideos");
-    }
-
-    private async Task BasculerSonVideo(int id)
-    {
-        await JS.InvokeVoidAsync("arHistorique.basculerSon", id);
-    }
-
-    public void Dispose() => objRef?.Dispose();
-}
+        const double R = 6371000;
+        var dLat = (lat2 - lat1) * Math.PI / 180.0;
+        var dLon = (lon2 - lon1) * Math.PI / 180.0;
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                Math.Cos(lat1 * Math.PI / 180.0) * Math.Cos(lat2 * Math.PI / 180.0) *

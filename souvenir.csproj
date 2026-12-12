@@ -13,4 +13,19 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Gateway" Version="11.0.0" PrivateAssets="all" />
   </ItemGroup>
 
+  <Target Name="GenererIndexMedias" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <FichiersMedias Include="ressources\postcards\**\*.*;ressources\ai-renders\**\*.*" />
+    </ItemGroup>
+
+    <MakeDir Directories="wwwroot\data" />
+
+    <!-- Génère automatiquement un fichier JSON listant tous les chemins trouvés -->
+    <WriteLinesToFile
+      File="wwwroot\data\index-medias.json"
+      Lines="[ @(FichiersMedias->'&quot;%(RecursiveDir)%(Filename)%(Extension)&quot;', ', ') ]"
+      Overwrite="true"
+      Encoding="UTF-8" />
+  </Target>
+
 </Project>
