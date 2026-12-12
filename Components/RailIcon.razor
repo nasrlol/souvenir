@@ -1,0 +1,17 @@
+<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="@Paths.GetValueOrDefault(Name)" />
+</svg>
+@code {
+    [Parameter] public string Name { get; set; } = "";
+    private static readonly Dictionary<string,string> Paths = new() {
+        ["map"]="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17 M15 5v17",
+        ["camera"]="M3 7h4l2-3h6l2 3h4q1 0 1 1v11H2V8q0-1 1-1z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+        ["gps"]="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0 M12 1v5 M12 18v5 M1 12h5 M18 12h5 M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+        ["play"]="M7 4v16l13-8z",
+        ["pause"]="M6 6h12v12H6z",
+        ["film"]="M2 4h20v16H2z M6 4v16 M18 4v16 M2 9h4 M2 15h4 M18 9h4 M18 15h4 M10 9v6l5-3z",
+        ["stamp"]="M4 20h16 M3 17q0-5 5-5h1l-1-6a4 4 0 0 1 8 0l-1 6h1q5 0 5 5z",
+        ["family"]="M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 21a8 7 0 0 1 16 0 M17 5q6 3 0 7 M19 15q3 1 3 5",
+        ["book"]="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"
+    };
+}

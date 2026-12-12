@@ -1,0 +1,114 @@
+<HeadContent>
+    <link href="css/films.css" rel="stylesheet" />
+</HeadContent>
+
+<section class="sheet cinema" aria-labelledby="film-title">
+    <button class="back" type="button" @onclick="OnClose">← Back</button>
+    <small>Animated postcards · @Station.All[Stop].Name</small>
+    <h1 id="film-title" aria-live="polite">@selected.Title</h1>
+    <figure>
+        <div class="film-frame">
+            @if (showCard && selected.Card != null)
+            {
+                <img src="@selected.Card" alt="@selected.Description" />
+            }
+            else
+            {
+                <video @key="selected.File" controls muted autoplay playsinline preload="metadata"
+                       aria-label="@selected.Title" aria-describedby="film-description" poster="@selected.Card">
+                    <source src="trails/@(selected.File).mp4" type='video/mp4; codecs="avc1.64001f"' />
+                    <source src="films/@(selected.File).webm" type="video/webm" @onerror="PlaybackFailed" />
+                </video>
+            }
+        </div>
+        @if (selected.Card != null)
+        {
+            <div class="film-switch" role="group" aria-label="Compare views">
+                <button type="button" aria-pressed="@(!showCard ? "true" : "false")" @onclick="ShowFilm">
+                    <RailIcon Name="film"/> Film
+                </button>
+                <button type="button" aria-pressed="@(showCard ? "true" : "false")" @onclick="() => showCard=true">
+                    Postcard
+                </button>
+            </div>
+        }
+        @if (failed)
+        {
+            <p role="status">Playback unavailable. <a href="trails/@(selected.File).mp4" download>Save the MP4</a></p>
+        }
+        <figcaption id="film-description">@selected.Description</figcaption>
+    </figure>
+
+    @if (Films[Stop].Length > 1)
+    {
+        <div class="film-list" role="group" aria-label="Films at @Station.All[Stop].Name">
+            @foreach (var clip in Films[Stop])
+            {
+                <button class="clip" type="button" aria-pressed="@(clip == selected ? "true" : "false")"
+                        @onclick="() => Select(clip)">
+                    <img src="@clip.Card" alt="" loading="lazy" decoding="async" />
+                    <span>@clip.Title</span>
+                    <time datetime="PT@(clip.Seconds)S">@clip.Seconds s</time>
+                </button>
+            }
+        </div>
+    }
+    <p class="film-note">These reconstructions are based on historic postcards. The movement, colours and sound effects are imagined.</p>
+    @if (Stop == 3)
+    {
+        <p class="film-note">This view is based on a
+            <a href="https://www.garesbelges.be/lessines_carrieres.htm" target="_blank" rel="noopener">Lessines-Carrières postcard</a>.
+            That station was beyond Lessines, away from the trail endpoint.
+        </p>
+    }
+</section>
+
+@code {
+    [Parameter] public int Stop { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private record Clip(string File, string Title, double Seconds, string? Card, string Description);
+    private static readonly Clip[][] Films = [
+        [new("ellezelles", "Ellezelles station", 7, "puzzles/img/ellezelles-la-gare-1906.jpg",
+            "Look for the bicycle by the tracks and the birds above the roof.")],
+        [new("arrival", "The arriving train", 8, "puzzles/img/flobecq-la-gare-train.jpg",
+            "A steam engine approaches the platform. Watch for the white cloud beside its wheels."),
+         new("hotel", "Hôtel National", 5, "puzzles/img/flobecq-la-station-hotel-national.jpg",
+            "Across the square, the hotel sign hangs above a group gathered on the corner."),
+         new("flobecq", "Flobecq in colour", 7, "puzzles/img/flobecq-la-gare-train.jpg",
+            "Smoke trails over the locomotive as travellers wait beneath the station canopy.")],
+        [new("ogy", "Ogy station", 7, "gallery/ogy.jpg",
+            "From the road you can see two small wooden huts and a row of trees."),
+         new("street", "Rue de la Station", 5, "trails/ogy.jpg",
+            "Two pedestrians pass each other beside the houses on the cobbled street."),
+         new("meadow", "Sheep beside the railway", 4.5, "puzzles/img/ogy-1-vue-du-chemin-de-fer.jpg",
+            "Four sheep graze in the meadow below the railway.")],
+        [new("lessines", "Lessines-Carrières", 7, null,
+            "Steam rises at the edge of the frame. The tracks lead past the stationmaster’s house.")]
+    ];
+
+    private Clip selected = null!;
+    private bool showCard, failed;
+    private int currentStop = -1;
+
+    protected override void OnParametersSet()
+    {
+        if (Stop == currentStop) return;
+        currentStop = Stop;
+        Select(Films[Stop][0]);
+    }
+
+    private void Select(Clip clip)
+    {
+        selected = clip;
+        ShowFilm();
+    }
+
+    private void ShowFilm() => showCard = failed = false;
+
+    private void PlaybackFailed()
+    {
+        failed = true;
+        showCard = selected.Card != null;
+    }
+}

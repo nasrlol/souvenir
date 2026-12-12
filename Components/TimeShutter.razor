@@ -1,0 +1,92 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<HeadContent>
+    <link href="css/shutter.css" rel="stylesheet" />
+</HeadContent>
+
+@if (HasPostcard)
+{
+    var station = Station.All[Stop];
+    <dialog class="shutter" @ref="viewer" aria-labelledby="shutter-name" @oncancel="Close" @oncancel:preventDefault>
+        <header>
+            <div>
+                <span>Line 87 · Time shutter</span>
+                <h2 id="shutter-name">@station.Name</h2>
+            </div>
+            <button type="button" aria-label="Close time shutter" @onclick="Close">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3 15 15M3 15 15 3" /></svg>
+            </button>
+        </header>
+        <div class="sh-frame">
+            <video muted autoplay playsinline disablepictureinpicture aria-label="Present-day view"></video>
+            <div class="sh-past"><img src="puzzles/img/@station.ShutterFile" alt="@station.ShutterCaption" draggable="false" /></div>
+            <div class="sh-tags" hidden><span>Postcard</span><span class="sh-now">Live</span></div>
+            <div class="sh-split" hidden>
+                <input type="range" min="0" max="100" value="50" aria-label="Reveal postcard" aria-describedby="sh-guide" />
+                <i aria-hidden="true"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4 2 10 8 16 M18 4 24 10 18 16"/></svg></i>
+            </div>
+            <div class="sh-direction" hidden></div>
+        </div>
+        <footer>
+            <div class="sh-message" role="status" id="sh-guide">@station.ShutterCaption · Open your camera to slide between then and now.</div>
+            <div class="sh-align">
+                <label>Zoom <input type="range" min="100" max="350" value="100" step="5" aria-label="Postcard zoom" /></label>
+                <button type="button" class="sh-reset">Reset</button>
+            </div>
+            <div class="sh-actions">
+                <button type="button" class="sh-camera" autofocus>Open camera</button>
+                <button type="button" class="sh-freeze" hidden>Freeze</button>
+                <button type="button" class="sh-choose" hidden>Use photo</button>
+                <input type="file" class="sh-file" accept="image/*" hidden />
+                <button type="button" class="sh-gps" aria-pressed="false">Find station</button>
+            </div>
+            <p>Images and location stay on this device. GPS points to the station area. Match the view by eye from a safe spot.</p>
+        </footer>
+    </dialog>
+}
+
+@code {
+    [Parameter] public int Stop { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool HasPostcard => Stop >= 0 && Stop < Station.All.Length && Station.All[Stop].ShutterFile != null;
+    private ElementReference viewer;
+    private IJSObjectReference? module;
+    private int displayed = -1;
+    private bool closed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (closed || displayed == Stop || !HasPostcard) return;
+        displayed = Stop;
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/shutter.js");
+            if (closed) { await module.DisposeAsync(); return; }
+            var station = Station.All[Stop];
+            await module.InvokeVoidAsync("open", viewer, station.Latitude, station.Longitude);
+        }
+        catch (JSException ex) { Console.Error.WriteLine(ex); await Close(); }
+    }
+
+    private async Task Close()
+    {
+        if (closed) return;
+        await DisposeAsync();
+        await OnClose.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (closed) return;
+        closed = true;
+        if (module == null) return;
+        try
+        {
+            await module.InvokeVoidAsync("close", viewer);
+        }
+        catch (JSException ex) { Console.Error.WriteLine(ex); }
+        finally { await module.DisposeAsync(); }
+    }
+}

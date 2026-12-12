@@ -1,0 +1,75 @@
+.cinema figure {
+    margin: 0 0 1.25rem;
+}
+.cinema .film-frame {
+    display: grid;
+    place-items: center;
+    background: #0c171c;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 3px 12px #14212d21;
+}
+.cinema .film-frame :is(video,img) {
+    display: block;
+    width: 100%;
+    max-height: 53dvh;
+    object-fit: contain;
+    border-radius: 0;
+}
+.cinema .film-switch {
+    display: flex;
+    margin: .85rem auto;
+    max-width: 290px;
+    padding: 3px;
+    background: #e7ddc9;
+    border-radius: 30px;
+}
+.cinema .film-switch button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    flex: 1;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    border-radius: 24px;
+    font: 700 14px Figtree, sans-serif;
+}
+.cinema .film-switch button[aria-pressed=true],
+.cinema .clip[aria-pressed=true] {
+    background: var(--ink);
+    color: var(--paper);
+}
+.cinema figcaption {
+    margin-top: .75rem;
+    line-height: 1.35;
+}
+.cinema .clip {
+    display: flex;
+    align-items: center;
+    text-align: left;
+    gap: 12px;
+    padding: 6px 12px 6px 6px;
+}
+.cinema .clip img {
+    width: 60px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 5px;
+}
+.cinema time {
+    margin-left: auto;
+    white-space: nowrap;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.cinema .film-note {
+    font-size: 14px;
+    color: #51493c;
+}
+.cinema .film-list + .film-note {
+    border-top: 1px dashed #b5a98b;
+    padding-top: 12px;
+}

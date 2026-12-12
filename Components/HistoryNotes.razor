@@ -1,0 +1,85 @@
+<section class="sheet notes" aria-labelledby="history-title">
+    <button class="back" type="button" @onclick="OnClose">← Back to @(ShowArchiveLink ? "train" : "archive")</button>
+    <small>From the archives · @Station.All[Stop].Name</small>
+    <h1 id="history-title">@Titles[Stop]</h1>
+    <p>@Facts[Stop]</p>
+    <a href="@Links[Stop]" target="_blank" rel="noopener">@Sources[Stop] ↗</a>
+
+    <ArchiveGallery Stop="Stop" />
+    @if (ShowArchiveLink)
+    {
+        <p><a href="@($"/parcours-historique?station={Station.All[Stop].Slug}")">Browse the @Station.All[Stop].Name postcards →</a></p>
+    }
+
+    @switch (Stop)
+    {
+        case 0:
+            <h2>Who lived upstairs?</h2>
+            <p>The stationmaster lived above the station. Passengers waited in the low wing on the Flobecq side. Near the level crossing, the stationmaster even had a garden.</p>
+            <a href="https://www.lasagadesgares.be/wordpress/ellezelles/" target="_blank" rel="noopener">La Saga des Gares · Ellezelles ↗</a>
+            break;
+        case 1:
+            <h2>What grew in the fields?</h2>
+            <p>Families in the Pays des Collines grew medicinal plants on small farms. In 1929, those crops covered 150 hectares around Deux-Acren, Lessines and Flobecq, including 23 hectares in Flobecq alone.</p>
+            <a href="https://www.visitmaisondesplantes.be/section/1018/decouvrir" target="_blank" rel="noopener">Flobecq’s Maison des Plantes ↗</a>
+            break;
+        case 2:
+            <h2>The next stop</h2>
+            <p>Look at the distance column in the <a href="@Links[Stop]" target="_blank" rel="noopener">1941 railway timetable</a>. It gives 3.2 km from Ogy to Ghoy and another 2.6 km to Lessines. That makes 5.8 km by rail. Our trail ends earlier, north of town.</p>
+            break;
+        case 3:
+            <h2>Two names on the timetable</h2>
+            <p>Look for Lessines and Lessines (Carrières) in the <a href="@Links[2]" target="_blank" rel="noopener">1941 railway timetable</a>. These were separate stops. Our film imagines the scene at Lessines-Carrières. The postcard of the crossing bears a different name, <i lang="fr">Baraque Marcel</i>.</p>
+            break;
+    }
+
+    <h2>How the line grew</h2>
+    <p>The first trains ran from Lessines to Flobecq on 5 June 1882. The line reached Ellezelles on 1 September and Renaix on 15 October 1883.</p>
+    <a href="https://www.silly.be/loisirs-tourisme/tourisme/patrimoine/ancien-pont-du-chemin-de-fer/" target="_blank" rel="noopener">Commune de Silly · Line 87 ↗</a>
+
+    <h2>Walking the route</h2>
+    @if (ShowDetour)
+    {
+        <p><strong>Ghoy to Lessines detour.</strong> Wallonia lists a closure from 5 October 2026 through 26 March 2027, with a signposted diversion through the centre of Lessines.</p>
+    }
+    <p>Our map follows the modern 13 km RAVeL trail from Rue Mont to the N42 north of Lessines. At Flobecq the trail briefly follows local roads. Check <a href="@TrailLink" target="_blank" rel="noopener">Wallonia’s route map and latest notices</a> before setting out.</p>
+    <p>Station markers use approximate locations. We don’t know exactly where the photographers stood. The shutter lets you line up the original postcards by eye.</p>
+    <p>Gaston is a fictional conductor. His voice, the cab ride and the films are reconstructions. The postmark on the Ellezelles card tells us when someone mailed it. The photograph could be older.</p>
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map © OpenStreetMap contributors · ODbL</a>
+</section>
+
+@code {
+    [Parameter] public int Stop { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public bool ShowArchiveLink { get; set; } = true;
+
+    private const string TrailLink = "https://ravel.wallonie.be/home/itineraires/local/ligne-87---ravel-du-pays-des-collines.html";
+    private static bool ShowDetour
+    {
+        get
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            return today >= new DateOnly(2026, 10, 5) && today <= new DateOnly(2027, 3, 26);
+        }
+    }
+
+    public static readonly string[] Titles = ["Two lines, one station", "The market tram", "Everyone off?", "A river under the hospital"];
+    public static readonly string[] Facts = [
+        "A passenger leaving Ellezelles for Flobecq could take the line we know as Line 87. On 1 July 1885, a second route opened to Zottegem. That’s Line 82. The two routes shared the station.",
+        "Fancy a trip to market? In 1936, a tram left Flobecq station for Ath at 5.30 in the morning on market days, usually Thursdays. A little diamond in the timetable told passengers which days it ran.",
+        "The postcard calls out “Tout le monde descend!” Yet the 1941 timetable shows the line continuing from Ogy through Ghoy to Lessines. In the other direction, it lists Flobecq, Flobecq (Planche) and Rigaudrye before Ellezelles.",
+        "Medieval merchants sent cloth down the Dendre. That same river runs under Notre-Dame à la Rose, the hospital Alix de Rosoit founded in Lessines. The oldest charter in its archives dates to June 1243. By then the hospital was already there."
+    ];
+    public static readonly string[] Links = [
+        "https://tassignon.be/trains/PDF/EnLignes_087.pdf#page=65",
+        "https://www.tassignon.be/trains/PDF/IO-OR-19360202-19360514-SNCV-Trains-Bus.pdf#page=95",
+        "https://www.tassignon.be/trains/PDF/Service%20de%20trains%20-%20Treindienst_19411006.pdf#page=92",
+        "https://www.notredamealarose.be/decouvrir/histoire/"
+    ];
+    private static readonly string[] Sources = [
+        "En Lignes · issue 87, p. 65 (PDF)",
+        "1936 local timetable · table 403 (PDF)",
+        "1941 railway timetable · Line 87 (PDF)",
+        "History of Notre-Dame à la Rose"
+    ];
+}

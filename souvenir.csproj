@@ -15,19 +15,19 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Gateway" Version="11.0.0" PrivateAssets="all" />
   </ItemGroup>
 
-  <Target Name="GenererIndexMedias" BeforeTargets="BeforeBuild">
+  <Target Name="GenererIndexMedias" BeforeTargets="PrepareForBuild">
     <ItemGroup>
-      <FichiersMedias Include="ressources\postcards\**\*.*;ressources\ai-renders\**\*.*" />
+      <FichiersMedias Include="wwwroot/trails/*.jpg;wwwroot/trails/*.mp4" Folder="trails" />
+      <FichiersMedias Include="wwwroot/puzzles/img/*.jpg" Folder="puzzles/img" />
+      <FichiersMedias Include="wwwroot/gallery/*.jpg;wwwroot/gallery/*.webp" Folder="gallery" />
     </ItemGroup>
-
-    <MakeDir Directories="wwwroot\data" />
-
-    <!-- Génère automatiquement un fichier JSON listant tous les chemins trouvés -->
-    <WriteLinesToFile
-      File="wwwroot\data\index-medias.json"
-      Lines="[ @(FichiersMedias->'&quot;%(RecursiveDir)%(Filename)%(Extension)&quot;', ', ') ]"
-      Overwrite="true"
-      Encoding="UTF-8" />
+    <PropertyGroup>
+      <MediaList>@(FichiersMedias->'&quot;%(Folder)/%(Filename)%(Extension)&quot;', ', ')</MediaList>
+    </PropertyGroup>
+    <MakeDir Directories="wwwroot/data" />
+    <WriteLinesToFile File="wwwroot/data/index-medias.json"
+      Lines="[ $(MediaList) ]"
+      Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
   </Target>
 
 </Project>

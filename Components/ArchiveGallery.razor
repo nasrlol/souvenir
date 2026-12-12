@@ -1,0 +1,34 @@
+@if ((uint)Stop < (uint)Scans.Length)
+{
+    var scan = Scans[Stop];
+    <figure class="gallery" style="margin:1.5rem 0">
+        <img src="gallery/@(scan.File).jpg" alt="@scan.Alt"
+             width="@scan.Width" height="@scan.Height" loading="lazy" decoding="async"
+             style="display:block;width:100%;height:auto;max-height:52vh;object-fit:contain;background:#e8e0cb" />
+        <figcaption style="padding:.8rem 0;border-bottom:1px solid currentColor;font-size:.95rem;line-height:1.5">
+            <strong style="display:block;margin-bottom:.3rem">@scan.Title</strong>
+            @scan.Caption
+        </figcaption>
+    </figure>
+}
+
+@code {
+    [Parameter] public int Stop { get; set; }
+
+    private record Scan(string File, int Width, int Height, string Title, string Alt, string Caption);
+
+    private static readonly Scan[] Scans = [
+        new("ellezelles", 1280, 820, "Ellezelles · Environs de la Gare",
+            "A group of adults and children on a cobbled street beside a small white building with a steeple.",
+            "Most of the people in the street have turned towards the camera. Look at the woman in the centre. Who’s bundled in white in her arms?"),
+        new("flobecq", 1280, 816, "Flobecq · Intérieur de la Gare",
+            "The railway tracks between two platforms, with tall lamps and a canopy over the far platform.",
+            "Start at the lamp on the right and follow the row of lamps into the distance. Across the tracks, a figure in dark clothes stands just outside the shelter."),
+        new("ogy", 1280, 850, "Ogy · La Station",
+            "A roadside view of Ogy station with a fence, two small huts and a row of trees.",
+            "This is the view from the road. Can you spot the two figures beside the fence below the station nameboard?"),
+        new("portrait", 600, 1001, "From the railway collection · Unidentified worker",
+            "A man with a moustache and folded hands wears a peaked cap and a dark uniform with a row of bright buttons.",
+            "The photographer caught the glint of a chain across his coat. His name, the date and the location are unverified. We don’t know whether he worked on Line 87.")
+    ];
+}

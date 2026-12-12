@@ -1,216 +1,202 @@
 @page "/parcours-historique"
+@using souvenir.Puzzles.Content
 @inject IJSRuntime JS
-@inject HttpClient Http
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
-<!-- BANDEAU HAUT : Ville détectée + Radar de distance en temps réel -->
-<div style="position: fixed; top: 15px; left: 5%; width: 90%; z-index: 999; background: rgba(0,0,0,0.85); color: white; padding: 12px 15px; border-radius: 12px; font-family: sans-serif; box-sizing: border-box;">
-    <div style="display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-weight: bold; font-size: 15px;">
-            @(gpsActif ? $"📍 {villeActuelle.ToUpper()}" : "📡 Recherche du signal GPS...")
-        </span>
-        @if (monumentProche != null)
-        {
-            <span style="background: #28a745; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">
-                @monumentProche.Nom : @distanceProcheMeters m
-            </span>
-        }
-    </div>
-</div>
+<PageTitle>Station archive · Line 87</PageTitle>
+<main class="journey">
+    @if (panel == Panel.Shutter)
+    {
+        <TimeShutter Stop="stop" OnClose="Back" />
+    }
+    else if (panel == Panel.Films)
+    {
+        <StationFilms Stop="stop" OnClose="Back" />
+    }
+    else if (panel == Panel.Notes)
+    {
+        <HistoryNotes Stop="stop" OnClose="Back" ShowArchiveLink="false" />
+    }
+    else
+    {
+        <section class="sheet station-archive">
+            <a class="back" href="/">← Back to train</a>
+            <div class="archive-top">
+                <label>Station archive
+                    <select aria-label="Station" value="@Current.Slug" @onchange="ChangeStation">
+                        @foreach (var site in Station.All)
+                        {
+                            <option value="@site.Slug">@site.Name</option>
+                        }
+                    </select>
+                </label>
+                <button type="button" class="clip" disabled="@locating" @onclick="Nearest">
+                    <RailIcon Name="gps"/> @(locating ? "Locating…" : "Nearest stop")
+                </button>
+            </div>
+            <div role="status">@status</div>
+            <figure>
+                <img src="@photos[photo]" alt="@Current.Name · @Caption" />
+                <figcaption>
+                    @if (photos.Length > 1)
+                    {
+                        <button aria-label="Previous postcard" @onclick="() => photo = (photo + photos.Length - 1) % photos.Length">‹</button>
+                    }
+                    <span aria-live="polite">@Caption<br />@(photo + 1) / @photos.Length</span>
+                    @if (photos.Length > 1)
+                    {
+                        <button aria-label="Next postcard" @onclick="() => photo = (photo + 1) % photos.Length">›</button>
+                    }
+                </figcaption>
+            </figure>
+            <div class="archive-links">
+                @if (Current.ShutterFile != null)
+                {
+                    <button class="clip" disabled="@locating" @onclick="() => panel = Panel.Shutter"><RailIcon Name="camera"/> Then &amp; now</button>
+                }
+                <button class="clip" disabled="@locating" @onclick="() => panel = Panel.Films"><RailIcon Name="film"/> Animated postcards</button>
+            </div>
+            <h2>@HistoryNotes.Titles[stop]</h2>
+            <p>@HistoryNotes.Facts[stop]</p>
+            <button class="clip" disabled="@locating" @onclick="() => panel = Panel.Notes"><RailIcon Name="book"/> More history &amp; sources</button>
+        </section>
+    }
+</main>
 
-<!-- POP-UP INTERACTIVE AU TOUCHER -->
-@if (lieuSelectionne != null)
-{
-    <div style="position: fixed; top: 15%; left: 5%; width: 90%; z-index: 1000; background: rgba(255, 255, 255, 0.96); color: #1a1a1a; padding: 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-family: sans-serif; box-sizing: border-box;">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="background: #0078D4; color: white; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: bold;">
-                @lieuSelectionne.Ville.ToUpper() • @lieuSelectionne.Annee
-            </span>
-            <button @onclick="FermerFiche" style="background: #eee; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; font-weight: bold;">✕</button>
-        </div>
-        <h3 style="margin: 12px 0 8px 0; font-size: 20px;">@lieuSelectionne.Nom</h3>
-        <p style="font-size: 15px; line-height: 1.5; color: #444; margin-bottom: 15px;">Archive historique de @lieuSelectionne.Ville (@lieuSelectionne.Annee).</p>
-        
-        @if (estSelectionVideo)
-        {
-            <button @onclick="() => BasculerSonVideo(lieuSelectionne.Id)" style="width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold;">
-                🔊 Activer / Couper le son d'archive
-            </button>
-        }
-    </div>
-}
-
-<!-- PANNEAU DE CONTRÔLE BAS -->
-<div style="position: fixed; bottom: 20px; left: 5%; width: 90%; z-index: 999; background: rgba(0, 0, 0, 0.82); color: white; padding: 15px; border-radius: 14px; font-family: sans-serif; box-sizing: border-box;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <span style="font-size: 14px;">Passé : <strong>@(Math.Round(opacity * 100))%</strong></span>
-        <button @onclick="LancerToutesLesVideos" style="padding: 8px 14px; border-radius: 8px; border: none; background: #0078D4; color: white; font-size: 14px; font-weight: bold;">
-            ▶️ Lancer les vidéos
-        </button>
-    </div>
-    <div style="display: flex; align-items: center; gap: 10px; font-size: 12px;">
-        <span>Présent</span>
-        <input type="range" min="0" max="1" step="0.05" value="@opacityStr" @oninput="ChangerOpacite" style="flex: 1;" />
-        <span>Passé</span>
-    </div>
-</div>
-
-<!-- SCÈNE AR -->
-<a-scene vr-mode-ui="enabled: false"
-         arjs="sourceType: webcam; videoTexture: true; debugUIEnabled: false;"
-         renderer="antialias: true; alpha: true"
-         style="width: 100vw; height: 100vh;">
-    <a-assets></a-assets>
-    <a-camera gps-new-camera="gpsMinDistance: 5" cursor="rayOrigin: mouse" raycaster="objects: .cliquable"></a-camera>
-</a-scene>
+<style>
+    .station-archive .archive-top,.station-archive .archive-links,.station-archive figcaption {
+        display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap
+    }
+    .station-archive .archive-top { margin-top:18px;align-items:end }
+    .station-archive select { display:block;background:transparent;color:inherit;border:0;border-bottom:1px solid currentColor;font:bold 24px Lora,Georgia,serif;min-height:44px }
+    .station-archive figure { background:#fffaf0;margin:16px 0;padding:7px;box-shadow:0 2px 6px #51381540 }
+    .station-archive figure img { display:block;width:100%;height:34dvh;object-fit:contain;background:#ebe0ca }
+    .station-archive figcaption { flex-wrap:nowrap;text-align:center;padding-top:6px;color:#122635;font-size:13px }
+    .station-archive figcaption span { flex:1 }
+    .station-archive figcaption button { background:transparent;border:0;font:28px Georgia;color:inherit;width:44px;height:44px }
+    .station-archive .clip { display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;width:auto;margin:0;padding:10px 12px;border:1px solid #12263555;border-radius:22px;background:#fffcf3;color:#122635;font:700 14px Figtree,system-ui }
+    .station-archive .archive-links .clip { flex:auto }
+    .station-archive [role=status] { font-size:13px;margin-top:8px }
+</style>
 
 @code {
-    private bool gpsActif = false;
-    private string villeActuelle = "";
-    private PointHistorique? monumentProche;
-    private int distanceProcheMeters = 0;
+    [SupplyParameterFromQuery(Name = "station")] public string? StationName { get; set; }
+    private record Catalogue(string Station, string[] Media);
+    private enum Panel { Postcards, Shutter, Films, Notes }
+    private Panel panel;
+    private void Back() => panel = Panel.Postcards;
+    private int stop, photo;
+    private Station Current => Station.All[stop];
+    private string[] media = [];
+    private string[] photos = [Station.All[0].Card];
+    private string status = "";
+    private bool locating, disposed;
+    private int selection;
 
-    private double opacity = 0.85;
-    private string opacityStr => opacity.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private string Caption => photos[photo] == Current.Card ? Current.Caption
+        : photos[photo] == $"puzzles/img/{Current.ShutterFile}" ? Current.ShutterCaption ?? Current.Name
+        : photos[photo] switch
+        {
+            "trails/ellezelles.jpg" => "Station platform",
+            "trails/flobecq.jpg" => "Place de la Gare",
+            "trails/ogy.jpg" => "Rue de la Station",
+            "gallery/ellezelles.jpg" => "Environs de la Gare",
+            "gallery/flobecq.jpg" => "Intérieur de la Gare",
+            "gallery/ogy.jpg" => "La Station",
+            _ when photos[photo] == PuzzleAssets.FlobecqHotel.Src => "Hôtel National",
+            _ when photos[photo] == PuzzleAssets.FlobecqRue.Src => "Rue de la gare",
+            _ => Path.GetFileNameWithoutExtension(photos[photo]).Replace('-', ' ')
+        };
 
-    private PointHistorique? lieuSelectionne;
-    private bool estSelectionVideo = false;
-    private DotNetObjectReference<ParcoursHistorique>? objRef;
-
-    private List<PointHistorique> ToutesLesPhotos = new();
-    private List<PointHistorique> ToutesLesVideos = new();
-
-    public class PointHistorique
+    private void Select(string? slug)
     {
-        public int Id { get; set; }
-        public string Ville { get; set; } = "";
-        public string Nom { get; set; } = "";
-        public string Annee { get; set; } = "";
-        public double Latitude { get; set; }
-        public double Longitude { get; set; }
-        public string NomFichier { get; set; } = "";
-        public int Largeur { get; set; } = 15;
-        public int Hauteur { get; set; } = 10;
-
-        public string UrlImage => $"/images/{Ville.ToLower()}/{NomFichier}";
-        public string UrlVideo => $"/videos/{Ville.ToLower()}/{NomFichier}";
+        int index = Array.FindIndex(Station.All, s => s.Slug.Equals(slug, StringComparison.OrdinalIgnoreCase));
+        stop = index < 0 ? 0 : index;
+        photo = 0;
+        var slugName = Current.Slug;
+        photos = new[] { Current.Card, $"trails/{slugName}.jpg" }
+            .Concat(media.Where(path => path.StartsWith($"puzzles/img/{slugName}-", StringComparison.Ordinal) ||
+                                        path.StartsWith($"gallery/{slugName}.", StringComparison.Ordinal)))
+            .Distinct().ToArray();
     }
 
-    // 1. Chargement automatique des dossiers via l'index généré par Visual Studio
-    protected override async Task OnInitializedAsync()
+    protected override void OnParametersSet() => Choose(StationName);
+
+    private void Choose(string? slug)
     {
-        try
-        {
-            var cheminsFichiers = await Http.GetFromJsonAsync<List<string>>("data/index-medias.json");
-
-            if (cheminsFichiers != null)
-            {
-                int idPhoto = 1;
-                int idVideo = 1;
-
-                foreach (var cheminBrut in cheminsFichiers)
-                {
-                    var cheminPropre = cheminBrut.Replace("\\", "/");
-                    var parties = cheminPropre.Split('/');
-
-                    // Format attendu : nomville/Nom-Lieu_Annee_Latitude_Longitude.ext
-                    if (parties.Length >= 2)
-                    {
-                        string ville = parties[0].ToLower();
-                        string nomFichier = parties[1];
-                        string nomSansExt = Path.GetFileNameWithoutExtension(nomFichier);
-                        var infos = nomSansExt.Split('_');
-
-                        if (infos.Length >= 4 &&
-                            double.TryParse(infos[2], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lat) &&
-                            double.TryParse(infos[3], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lon))
-                        {
-                            bool estVideo = nomFichier.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase);
-
-                            var point = new PointHistorique
-                            {
-                                Id = estVideo ? idVideo++ : idPhoto++,
-                                Ville = ville,
-                                Nom = infos[0].Replace("-", " "),
-                                Annee = infos[1],
-                                Latitude = lat,
-                                Longitude = lon,
-                                NomFichier = nomFichier,
-                                Largeur = estVideo ? 16 : 15,
-                                Hauteur = estVideo ? 9 : 10
-                            };
-
-                            if (estVideo)
-                                ToutesLesVideos.Add(point);
-                            else
-                                ToutesLesPhotos.Add(point);
-                        }
-                    }
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Erreur lors du chargement de l'index média : {ex.Message}");
-        }
+        Back();
+        status = "";
+        selection++;
+        Select(slug);
     }
 
-    // 2. Démarrage du suivi GPS en continu dès l'affichage
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (!firstRender) return;
+        try
         {
-            objRef = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("arHistorique.demarrerSuiviGps", objRef);
+            var id = selection;
+            var initial = await JS.InvokeAsync<Catalogue>("arHistorique.initialize");
+            if (disposed) return;
+            media = initial.Media;
+            var displayed = photos[photo];
+            Select(selection == id && photo == 0 ? StationName ?? initial.Station : Current.Slug);
+            photo = Math.Max(0, Array.IndexOf(photos, displayed));
+            StateHasChanged();
         }
+        catch (JSException) { /* Station metadata and the primary postcard still work. */ }
     }
 
-    // 3. Mise à jour en direct selon les déplacements GPS
-    [JSInvokable]
-    public async Task OnPositionGpsMiseAJour(double latUtilisateur, double lonUtilisateur)
+    private async Task ChangeStation(ChangeEventArgs args)
     {
-        gpsActif = true;
-        var tousLesLieux = ToutesLesPhotos.Concat(ToutesLesVideos).ToList();
+        var slugName = args.Value?.ToString();
+        if (string.IsNullOrEmpty(slugName)) return;
+        var uri = Navigation.GetUriWithQueryParameter("station", slugName);
+        // A temporary GPS result can differ from the manual station in the link.
+        if (uri == Navigation.Uri) Choose(slugName);
+        else Navigation.NavigateTo(uri, replace: true);
+        try { await JS.InvokeVoidAsync("arHistorique.remember", slugName); }
+        catch (JSException) { status = "This selection will only last for this visit."; }
+    }
 
-        var plusProche = tousLesLieux
-            .Select(l => new { Lieu = l, Distance = CalculerDistanceMetres(latUtilisateur, lonUtilisateur, l.Latitude, l.Longitude) })
-            .OrderBy(x => x.Distance)
-            .FirstOrDefault();
-
-        if (plusProche != null)
+    private async Task Nearest()
+    {
+        locating = true;
+        var id = ++selection;
+        status = "Checking once. Your location stays on this device.";
+        try
         {
-            monumentProche = plusProche.Lieu;
-            distanceProcheMeters = (int)Math.Round(plusProche.Distance);
-
-            if (!villeActuelle.Equals(plusProche.Lieu.Ville, StringComparison.OrdinalIgnoreCase))
+            var fix = await JS.InvokeAsync<double[]?>("arHistorique.position");
+            if (disposed || id != selection || panel != Panel.Postcards) return;
+            if (fix is not [var lat, var lon, var accuracy] || accuracy > 350)
             {
-                villeActuelle = plusProche.Lieu.Ville;
-                await ChargerMediasDeLaVille();
+                status = "Location unavailable or uncertain. Choose a station above.";
+                return;
             }
+            var nearest = Station.All.Select(s => (Site:s, Metres:Distance(lat, lon, s))).MinBy(x => x.Metres);
+            Select(nearest.Site.Slug);
+            string distance = nearest.Metres >= 1000 ? $"{nearest.Metres / 1000:F1} km" : $"{nearest.Metres:F0} m";
+            status = $"Nearest stop · {nearest.Site.Name} · about {distance} away in a straight line.";
         }
-
-        StateHasChanged();
+        catch (JSException) { status = "Choose a station above."; }
+        finally { locating = false; }
     }
 
-    private async Task ChargerMediasDeLaVille()
+    private static double Distance(double latitude, double longitude, Station site)
     {
-        var photosVille = ToutesLesPhotos
-            .Where(p => p.Ville.Equals(villeActuelle, StringComparison.OrdinalIgnoreCase))
-            .Select(p => new { p.Id, p.Latitude, p.Longitude, p.Largeur, p.Hauteur, Url = p.UrlImage })
-            .ToList();
-
-        var videosVille = ToutesLesVideos
-            .Where(v => v.Ville.Equals(villeActuelle, StringComparison.OrdinalIgnoreCase))
-            .Select(v => new { v.Id, v.Latitude, v.Longitude, v.Largeur, v.Hauteur, Url = v.UrlVideo })
-            .ToList();
-
-        await JS.InvokeVoidAsync("arHistorique.initialiserScene", photosVille, videosVille, opacity, objRef);
+        const double radians = Math.PI / 180;
+        double a = Math.Pow(Math.Sin((site.Latitude - latitude) * radians / 2), 2)
+            + Math.Cos(latitude * radians) * Math.Cos(site.Latitude * radians)
+            * Math.Pow(Math.Sin((site.Longitude - longitude) * radians / 2), 2);
+        return 12_742_000 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
     }
 
-    private double CalculerDistanceMetres(double lat1, double lon1, double lat2, double lon2)
+    public async ValueTask DisposeAsync()
     {
-        const double R = 6371000;
-        var dLat = (lat2 - lat1) * Math.PI / 180.0;
-        var dLon = (lon2 - lon1) * Math.PI / 180.0;
-        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
-                Math.Cos(lat1 * Math.PI / 180.0) * Math.Cos(lat2 * Math.PI / 180.0) *
+        disposed = true;
+        if (!locating) return;
+        try { await JS.InvokeVoidAsync("arHistorique.stop"); }
+        catch (JSException) { }
+    }
+}
