@@ -1,0 +1,43 @@
+@page "/historique-gps"
+@inject IJSRuntime JS
+
+<!-- Interface C# : Infos + Curseur Avant / Après -->
+<div style="position: fixed; bottom: 20px; left: 5%; width: 90%; z-index: 999; background: rgba(0, 0, 0, 0.75); color: white; padding: 15px; border-radius: 12px; font-family: sans-serif;">
+    <h4 style="margin: 0 0 8px 0;">Grand-Place en 1910</h4>
+    <div style="display: flex; align-items: center; gap: 10px;">
+        <span>Présent</span>
+        <input type="range" min="0" max="1" step="0.05" value="@opacity" @oninput="ChangerOpacite" style="flex: 1;" />
+        <span>Passé</span>
+    </div>
+</div>
+
+<!-- Scène AR pilotée par le GPS -->
+<a-scene vr-mode-ui="enabled: false"
+         arjs="sourceType: webcam; videoTexture: true; debugUIEnabled: false;"
+         renderer="antialias: true; alpha: true"
+         style="width: 100vw; height: 100vh;">
+
+    <a-assets>
+        <!-- Placez votre photo d'époque dans wwwroot/images/ -->
+        <img id="photo-epoque" src="/images/lieu-1910.jpg" />
+    </a-assets>
+
+    <!-- Caméra GPS qui suit la position et la boussole du téléphone -->
+    <a-camera gps-new-camera="gpsMinDistance: 5"></a-camera>
+
+    <!-- Image placée aux coordonnées GPS exactes du bâtiment -->
+    <a-image look-at="[gps-new-camera]" permet à l'image de toujours faire face à l'utilisateur></a-image>
+
+</a-scene>
+
+@code {
+    private double opacity = 0.85;
+
+    private async Task ChangerOpacite(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double val))
+        {
+            opacity = val;
+            await JS.InvokeVoidAsync("eval", $"document.querySelector('#archive-gps').setAttribute('opacity', '{opacity}')");
+        }
+    }
