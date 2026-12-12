@@ -6,8 +6,29 @@
     in normalised coordinates, so interactive regions stay aligned at any size.
     Temporary markers are drawn on top and fade out by themselves.
 *@
-<div class="pz-photo @(Interactive ? "is-interactive" : null) @CssClass"
-     style="aspect-ratio:@Image.AspectCss;@Style"
+@if (Zoomable)
+{
+    <div class="pz-photo-frame @CssClass" style="@Style">
+        <div class="pz-zoom-scroll @(_zoomed ? "is-zoomed" : null)" @ref="_scroller">
+            @RenderSurface(_zoomed ? $"width:{ZoomPercent}%;" : null, null)
+        </div>
+        <button type="button" class="pz-zoom-toggle" data-action="zoom" aria-pressed="@(_zoomed ? "true" : "false")"
+                @onclick="ToggleZoomAsync">
+            <span aria-hidden="true">@(_zoomed ? "⤡" : "🔍")</span> @(_zoomed ? PuzzleText.Common.ZoomOut : PuzzleText.Common.ZoomIn)
+        </button>
+    </div>
+}
+else
+{
+    @RenderSurface(Style, CssClass)
+}
+
+@code {
+    private const int ZoomPercent = 220;
+
+    private RenderFragment RenderSurface(string? style, string? cssClass) =>
+        @<text><div class="pz-photo @(Interactive ? "is-interactive" : null) @cssClass"
+     style="aspect-ratio:@Image.AspectCss;@style"
      @ref="_surface">
     @if (_failed)
     {
@@ -24,7 +45,7 @@
 
     @if (Highlight is NormRect glow)
     {
-        <div @key="HighlightKey" class="pz-glow" style="@glow.Inflate(0.25).ToCss()" aria-hidden="true"></div>
+        <div @key="@($"glow-{HighlightKey}")" class="pz-glow" style="@glow.Inflate(0.25).ToCss()" aria-hidden="true"></div>
     }
 
     @foreach (var lit in Lit ?? [])
@@ -34,7 +55,7 @@
 
     @foreach (var marker in Markers.Items)
     {
-        <div @key="marker.Id" class="pz-marker pz-marker-@marker.Kind.ToString().ToLowerInvariant()"
+        <div @key="@($"marker-{marker.Id}")" class="pz-marker pz-marker-@marker.Kind.ToString().ToLowerInvariant()"
              style="@marker.Area.ToCss()" aria-hidden="true">
             <span class="pz-marker-ring"></span>
         </div>
@@ -50,10 +71,12 @@
                     aria-label="@target.Label" @onclick="target.Activate"></button>
         }
     }
-</div>
+</div></text>;
 
-@code {
     private ElementReference _surface;
+    private ElementReference _scroller;
+    private bool _zoomed;
+    private bool _centreAfterZoom;
     private DotNetObjectReference<PhotoSurface>? _self;
     private Microsoft.JSInterop.IJSObjectReference? _binding;
     private bool _failed;
@@ -73,7 +96,11 @@
     [Parameter] public RenderFragment? Overlay { get; set; }
     [Parameter] public string? CssClass { get; set; }
     [Parameter] public string? Style { get; set; }
+    /// <summary>Offers a "Look closer" enlarged, pannable view for small details (coordinates stay image-relative).</summary>
+    [Parameter] public bool Zoomable { get; set; }
 
+    /// <summary>The photograph surface, e.g. for bringing a hinted region into view.</summary>
+    public ElementReference Element => _surface;
     public bool Failed => _failed;
 
     /// <summary>Shows a temporary marker on this photograph.</summary>
@@ -83,8 +110,19 @@
         StateHasChanged();
     }
 
+    private void ToggleZoomAsync()
+    {
+        _zoomed = !_zoomed;
+        _centreAfterZoom = _zoomed;
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_centreAfterZoom)
+        {
+            _centreAfterZoom = false;
+            await Js.InvokeVoidAsync("centreScroll", _scroller);
+        }
         if (Interactive && !_bindRequested && !_failed)
         {
             _bindRequested = true;

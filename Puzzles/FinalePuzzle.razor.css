@@ -87,6 +87,39 @@
     text-align: center;
 }
 
+.pz-restored-seen {
+    margin: 0 0 6px;
+    font-size: clamp(1.1rem, 3.2vw, 1.3rem);
+    font-weight: 700;
+    animation: pz-fade-up 600ms 300ms var(--pz-ease-out) both;
+}
+
+.pz-earlier {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 14px auto 0;
+    padding: 6px 12px 6px 6px;
+    border-radius: var(--pz-radius-sm);
+    background: rgba(255, 255, 255, 0.55);
+    animation: pz-fade-up 600ms 1000ms var(--pz-ease-out) both;
+}
+
+.pz-earlier img {
+    width: 46px;
+    height: auto;
+    border-radius: 3px;
+    box-shadow: var(--pz-shadow-soft);
+}
+
+.pz-earlier figcaption {
+    font-size: 0.85rem;
+    color: var(--pz-ink-soft);
+    text-align: left;
+}
+
+.pz-restored-title:focus { outline: none; }
+
 .pz-restored-reveal {
     margin: 0;
     font-size: clamp(1rem, 2.8vw, 1.15rem);
@@ -314,7 +347,8 @@
 
 @media (prefers-reduced-motion: reduce) {
     .pz-slot.is-ghost, .pz-board.is-merging .pz-sweep, .pz-board.is-revealed .pz-glint,
-    .pz-board.is-revealed, .pz-finale-caption, .pz-restored-title, .pz-restored-reveal, .pz-restored-closing { animation: none; }
+    .pz-board.is-revealed, .pz-finale-caption, .pz-restored-title, .pz-restored-reveal, .pz-restored-closing,
+    .pz-restored-seen, .pz-earlier { animation: none; }
     .pz-board-wrap { transition: none; }
     .pz-board-full { transition-duration: 1ms; }
 }

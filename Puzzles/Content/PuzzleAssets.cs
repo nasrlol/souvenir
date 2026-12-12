@@ -49,7 +49,12 @@ public static class PuzzleAssets
 
     public static IReadOnlyList<DiscoveryTarget> EllezellesTargets =>
     [
-        new(TargetCyclist, new NormRect(0.30, 0.74, 0.39, 0.87)),
+        // The bicycle and its rider; four other men stand on the tracks close by.
+        new(TargetCyclist, new NormRect(0.31, 0.75, 0.385, 0.855), Distractors:
+        [
+            new NormRect(0.25, 0.745, 0.282, 0.85), new NormRect(0.285, 0.745, 0.31, 0.85),
+            new NormRect(0.40, 0.745, 0.428, 0.85), new NormRect(0.445, 0.745, 0.475, 0.85),
+        ]),
         new(TargetNameSign, EllezellesNameSign),
         new(TargetPostmark, EllezellesPostmark, Required: false),
     ];
@@ -72,25 +77,31 @@ public static class PuzzleAssets
     public static IReadOnlyList<string> FlobecqTableOrder => [CardHotel, CardTrain, CardRue, CardFacade];
 
     /// <summary>
-    /// Round order matters: the Hôtel National is also visible on Rue de la gare,
-    /// so the trees round comes first and takes that card out of play.
+    /// From immediate recognition to close comparison: the locomotive, then the
+    /// trees, then a text-free detail of the Hôtel National (its lace-curtained
+    /// window in the brick wall). Order matters for fairness: the hotel is also
+    /// visible on Rue de la gare, so that card is explored (out of play) before
+    /// the hotel round.
     /// </summary>
     public static IReadOnlyList<MatchRound> FlobecqRounds =>
     [
-        new("trees", CardRue, new NormRect(0.40, 0.08, 0.62, 0.62)),
-        new("hotel", CardHotel, new NormRect(0.69, 0.22, 0.98, 0.30)),
         new("locomotive", CardTrain, new NormRect(0.66, 0.30, 0.82, 0.68)),
+        new("trees", CardRue, new NormRect(0.40, 0.08, 0.62, 0.62)),
+        new("hotel", CardHotel, new NormRect(0.78, 0.30, 0.92, 0.56)),
     ];
 
     // ---- Stop 3: Ogy — Remember ----
     public const string TargetPlatformPerson = "platform-person";
     public const string TargetSignPerson = "sign-person";
 
-    /// <summary>After the reveal: someone on the platform (required) and someone below the name sign (bonus).</summary>
+    /// <summary>
+    /// After the reveal: "can you spot someone who's still here?" — either of the two
+    /// people visible on the postcard is a correct answer (finding one completes the stop).
+    /// </summary>
     public static IReadOnlyList<DiscoveryTarget> OgyObserveTargets =>
     [
         new(TargetPlatformPerson, new NormRect(0.195, 0.475, 0.235, 0.55)),
-        new(TargetSignPerson, new NormRect(0.785, 0.395, 0.825, 0.45), Required: false),
+        new(TargetSignPerson, new NormRect(0.785, 0.395, 0.825, 0.45)),
     ];
 
     /// <summary>Centre line between the two rails, from the near end to the platform.</summary>

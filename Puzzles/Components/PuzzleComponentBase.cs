@@ -68,9 +68,16 @@ public abstract class PuzzleComponentBase : ComponentBase, IAsyncDisposable
     protected int FlashKey { get; private set; }
     protected bool IsFlashing { get; private set; }
 
-    /// <summary>Shows the requested hint highlight briefly; it always disappears by itself.</summary>
-    protected async Task FlashAsync(int milliseconds = 2700)
+    /// <summary>
+    /// Shows the requested hint highlight briefly; it always disappears by itself.
+    /// If targets are given, at least one of them is brought comfortably into view
+    /// first (only when it isn't already), so the highlight is actually seen.
+    /// </summary>
+    protected async Task FlashAsync(IEnumerable<object?>? revealTargets = null, int milliseconds = 2700)
     {
+        var targets = revealTargets?.Where(t => t is not null).ToArray();
+        if (targets is { Length: > 0 }) await Js.InvokeAsync<bool>("revealTargets", (object)targets);
+        if (IsDisposed) return;
         var key = ++FlashKey;
         IsFlashing = true;
         await RefreshAsync();
@@ -78,6 +85,46 @@ public abstract class PuzzleComponentBase : ComponentBase, IAsyncDisposable
         if (FlashKey != key) return;
         IsFlashing = false;
         await RefreshAsync();
+    }
+
+    /// <summary>A region of an element for <see cref="FlashAsync"/> (normalised), or the whole element.</summary>
+    protected static object HintTarget(ElementReference element, Model.NormRect? region = null) => region is { } r
+        ? new { el = element, x1 = r.X1, y1 = r.Y1, x2 = r.X2, y2 = r.Y2 }
+        : new { el = element };
+
+    // ---------- Stage transitions ----------
+
+    private bool _stageRevealPending;
+    private bool _stageRevealFocus;
+
+    /// <summary>
+    /// Call when the puzzle moves to a substantially different stage. After the next
+    /// render the new objective is brought into a comfortable position (only if it
+    /// isn't already) and, optionally, keyboard focus moves to it.
+    /// </summary>
+    protected void QueueStageReveal(bool moveFocus = true)
+    {
+        _stageRevealPending = true;
+        _stageRevealFocus = moveFocus;
+    }
+
+    /// <summary>Runs a queued stage reveal; returns true if the view had to scroll.</summary>
+    protected async Task<bool> FlushStageRevealAsync(ElementReference anchor, ElementReference? focus = null)
+    {
+        if (!_stageRevealPending) return false;
+        _stageRevealPending = false;
+        return await Js.InvokeAsync<bool>("revealStage", anchor, _stageRevealFocus ? focus : null);
+    }
+
+    /// <summary>
+    /// Ends any active hint highlight immediately. Call whenever the objective changes,
+    /// so a highlight can never jump to (and give away) the next answer.
+    /// </summary>
+    protected void CancelFlash()
+    {
+        if (!IsFlashing) return;
+        FlashKey++;
+        IsFlashing = false;
     }
 
     // ---------- Reward presented → ready to continue ----------

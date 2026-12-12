@@ -9,15 +9,16 @@
 </HeadContent>
 
 <section class="pz-frame @CssClass" aria-labelledby="@_titleId">
-    <header class="pz-header">
+    <header class="pz-header" @ref="HeaderElement">
         @if (!string.IsNullOrEmpty(Eyebrow))
         {
             <p class="pz-eyebrow">@Eyebrow</p>
         }
-        <h2 id="@_titleId" class="pz-title">@Title</h2>
+        <h2 id="@_titleId" class="pz-title" tabindex="-1" @ref="TitleElement"
+            aria-describedby="@(string.IsNullOrEmpty(Instruction) ? null : _instructionId)">@Title</h2>
         @if (!string.IsNullOrEmpty(Instruction))
         {
-            <p class="pz-instruction">@Instruction</p>
+            <p id="@_instructionId" class="pz-instruction" aria-live="polite">@Instruction</p>
         }
     </header>
     @ChildContent
@@ -25,6 +26,12 @@
 
 @code {
     private readonly string _titleId = "pz-title-" + Guid.NewGuid().ToString("N")[..8];
+    private readonly string _instructionId = "pz-instr-" + Guid.NewGuid().ToString("N")[..8];
+
+    /// <summary>The header (eyebrow, title, instruction): the anchor for stage transitions.</summary>
+    public ElementReference HeaderElement;
+    /// <summary>The title; receives focus on stage transitions so the new objective is announced.</summary>
+    public ElementReference TitleElement;
 
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public string? Eyebrow { get; set; }

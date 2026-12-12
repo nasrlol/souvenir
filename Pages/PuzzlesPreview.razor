@@ -92,6 +92,8 @@
     private int _resetKey;
     private bool _finaleCompleted;
     private bool _simulateRestored;
+    private bool _cinematicPlayed;          // once per journey (host-side second safeguard)
+    private bool _cinematicStartedThisVisit;
 
     private bool Done(string fragmentId) => _simulateRestored || _fragments.Contains(fragmentId);
 
@@ -112,13 +114,21 @@
         2 => @<OgyPuzzle AlreadyCompleted="@Done(PuzzleIds.OgyFragment)" CollectedFragmentIds="_fragments"
                          OnCompleted="HandleStopCompleted" OnReadyToContinue="@(() => HandleReady(2))" />,
         _ => @<text>
-                 <FinalePuzzle CollectedFragmentIds="_fragments" AlreadyCompleted="_simulateRestored"
+                 @* Pass the host's own completion state, so reopening a completed finale is restored, not replayed. *@
+                 <FinalePuzzle CollectedFragmentIds="_fragments" AlreadyCompleted="@(_simulateRestored || _finaleCompleted)"
                                OnCompleted="HandleFinaleCompleted" OnReadyToContinue="@(() => HandleReady(3))" />
                  @if (_ready.Contains(StageKey(3)))
                  {
                      <div class="pv-host-next" data-host="after-finale">
-                         [Host] Ready to continue → the main app would now hand over to the cinematic reward
-                         (Ogy video, owned by the video teammate), the reward presentation and the Lessines teaser.
+                         @if (_cinematicStartedThisVisit)
+                         {
+                             <text>[Host] Ready to continue → the main app now hands over to the cinematic reward
+                             (Ogy video, owned by the video teammate), the reward presentation and the Lessines teaser.</text>
+                         }
+                         else
+                         {
+                             <text>[Host] Finale already completed → no second cinematic or reward; the host just offers its own navigation.</text>
+                         }
                      </div>
                  }
              </text>,
@@ -128,6 +138,7 @@
     {
         _tab = tab;
         _ready.Clear();
+        _cinematicStartedThisVisit = false;
         _resetKey++;
     }
 
@@ -143,6 +154,8 @@
         _fragments.Clear();
         _ready.Clear();
         _finaleCompleted = false;
+        _cinematicPlayed = false;
+        _cinematicStartedThisVisit = false;
         _simulateRestored = false;
         _journeyStage = 0;
         _resetKey++;
@@ -180,7 +193,14 @@
 
     private void HandleReady(int stage)
     {
-        if (_ready.Add(StageKey(stage))) _log.Add($"{Now} OnReadyToContinue ({StageKey(stage)})");
+        if (!_ready.Add(StageKey(stage))) return;
+        _log.Add($"{Now} OnReadyToContinue ({StageKey(stage)})");
+        if (stage == 3 && _finaleCompleted && !_cinematicPlayed)
+        {
+            _cinematicPlayed = true;
+            _cinematicStartedThisVisit = true;
+            _log.Add($"{Now} host: start cinematic hand-over (once per journey)");
+        }
     }
 
     private static string Now => DateTime.Now.ToString("HH:mm:ss");

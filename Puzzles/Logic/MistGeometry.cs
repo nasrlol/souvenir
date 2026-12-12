@@ -45,9 +45,29 @@ public sealed class MistGeometry
     }
 
     /// <summary>Projects a point onto the gradient line (0 = gradient start, 1 = gradient end).</summary>
-    public double FractionAlongGradient(NormPoint p)
+    public double FractionAlongGradient(NormPoint p) => FractionAlong(p, AngleDegrees);
+
+    /// <summary>Angle of a gradient running across the track (perpendicular to travel).</summary>
+    public double CrossAngleDegrees => (AngleDegrees + 90) % 360;
+
+    /// <summary>
+    /// Where the track runs across the perpendicular gradient: the centre (0..1) and a
+    /// half-width (0..1) wide enough to cover every path point plus a margin in pixels.
+    /// Used to thin the mist along the rails so they're recognisable before dragging.
+    /// </summary>
+    public (double Centre, double HalfWidth) TrackBand(IReadOnlyList<NormPoint> path, double marginPx)
     {
-        var rad = AngleDegrees * Math.PI / 180;
+        var fractions = path.Select(p => FractionAlong(p, CrossAngleDegrees)).ToList();
+        var min = fractions.Min();
+        var max = fractions.Max();
+        var rad = CrossAngleDegrees * Math.PI / 180;
+        var length = Math.Abs(_width * Math.Sin(rad)) + Math.Abs(_height * Math.Cos(rad));
+        return ((min + max) / 2, (max - min) / 2 + marginPx / length);
+    }
+
+    private double FractionAlong(NormPoint p, double angleDegrees)
+    {
+        var rad = angleDegrees * Math.PI / 180;
         var ux = Math.Sin(rad);
         var uy = -Math.Cos(rad);
         var length = Math.Abs(_width * ux) + Math.Abs(_height * uy);

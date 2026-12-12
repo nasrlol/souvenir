@@ -33,8 +33,17 @@
             }
         }
     </div>
-    <p class="pz-collection-count">@string.Format(PuzzleText.Common.PiecesRecovered, Count)</p>
-    <p class="pz-collection-message">@(Count == PuzzleAssets.PieceCount ? PuzzleText.Common.AllPiecesFound : Message)</p>
+    <p class="pz-collection-count" data-count="@Count">@string.Format(PuzzleText.Common.PiecesRecovered, Count)</p>
+    <p class="pz-collection-message">@CollectionMessage</p>
+    @if (Count < PuzzleAssets.PieceCount)
+    {
+        <p class="pz-collection-question">@PuzzleText.Common.MysteryQuestion</p>
+    }
+    @if (!string.IsNullOrEmpty(Conversation))
+    {
+        <p class="pz-collection-talk"><strong>@PuzzleText.Common.TalkAbout</strong> @Conversation</p>
+    }
+    @ChildContent
 </div>
 
 @code {
@@ -45,9 +54,23 @@
     [Parameter, EditorRequired] public int Position { get; set; }
     /// <summary>Fragments the host already recorded (may or may not include this one).</summary>
     [Parameter] public IReadOnlySet<string>? CollectedFragmentIds { get; set; }
-    [Parameter] public string Message { get; set; } = string.Empty;
     /// <summary>False when showing restored progress (no "new piece" animation).</summary>
     [Parameter] public bool AnimateNew { get; set; } = true;
+    /// <summary>Optional, sparing family conversation prompt (never a required step).</summary>
+    [Parameter] public string? Conversation { get; set; }
+    /// <summary>Optional extra content (e.g. an invitation to look again).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Derived from the actual unique pieces, whatever order they were found in.</summary>
+    private string CollectionMessage
+    {
+        get
+        {
+            var centre = PuzzleAssets.CorrectSlotForFragment.ToList().IndexOf(1);
+            var centreMissing = !(centre == Position - 1 || Collected.Contains(PuzzleIds.FragmentsInOrder[centre]));
+            return PuzzleText.Common.CollectionMessage(Position - 1, Count, centreMissing);
+        }
+    }
 
     private IReadOnlySet<string> Collected => CollectedFragmentIds ?? new HashSet<string>();
 

@@ -211,7 +211,153 @@ export function preload(urls) {
     }
 }
 
-/** Respect the user's reduced-motion preference for timing decisions made in .NET. */
-export function prefersReducedMotion() {
-    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+// ---------------------------------------------------------------------------
+// Visibility management (requested hints and stage transitions only).
+// Works with the window and with any scrollable ancestor (host app containers),
+// and accounts for sticky/fixed bars covering the top of the visible area.
+// ---------------------------------------------------------------------------
+
+const reduceMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+function scrollParents(el) {
+    const list = [];
+    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (/(auto|scroll|overlay)/.test(cs.overflowY + cs.overflowX) && p.scrollHeight > p.clientHeight + 1) list.push(p);
+    }
+    return list;
+}
+
+/** Bottom edge of anything fixed/sticky covering the top of the visible area (not containing el). */
+function topObstruction(el, bounds) {
+    let bottom = bounds.top;
+    const xs = [bounds.left + 12, (bounds.left + bounds.right) / 2, bounds.right - 12];
+    for (const x of xs) {
+        for (const hit of document.elementsFromPoint(x, bounds.top + 2)) {
+            if (hit === el || hit.contains(el) || el.contains(hit)) continue;
+            for (let a = hit; a && a !== document.body; a = a.parentElement) {
+                if (a.contains(el)) break;
+                const pos = getComputedStyle(a).position;
+                if (pos === "fixed" || pos === "sticky") {
+                    const r = a.getBoundingClientRect();
+                    if (r.top <= bounds.top + 4 && r.bottom > bottom) bottom = r.bottom;
+                    break;
+                }
+            }
+        }
+    }
+    // never treat more than 45% of the area as covered
+    return Math.min(bottom, bounds.top + (bounds.bottom - bounds.top) * 0.45);
+}
+
+function visibleBounds(el) {
+    let b = { top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth };
+    for (const p of scrollParents(el)) {
+        const r = p.getBoundingClientRect();
+        b = { top: Math.max(b.top, r.top), left: Math.max(b.left, r.left), bottom: Math.min(b.bottom, r.bottom), right: Math.min(b.right, r.right) };
+    }
+    b.top = topObstruction(el, b);
+    return b;
+}
+
+function targetRect(t) {
+    const r = t.el.getBoundingClientRect();
+    if (t.x1 === undefined || t.x1 === null) return r;
+    return {
+        left: r.left + r.width * t.x1, right: r.left + r.width * t.x2,
+        top: r.top + r.height * t.y1, bottom: r.top + r.height * t.y2,
+        width: r.width * (t.x2 - t.x1), height: r.height * (t.y2 - t.y1),
+    };
+}
+
+function isComfortablyVisible(rect, b, margin = 10) {
+    return rect.top >= b.top + margin && rect.bottom <= b.bottom - margin &&
+        rect.left >= b.left - 1 && rect.right <= b.right + 1;
+}
+
+function waitForScrollToSettle(probe, maxMs = 900) {
+    return new Promise((resolve) => {
+        let last = null, stable = 0;
+        const start = performance.now();
+        const tick = () => {
+            const y = probe.getBoundingClientRect().top;
+            stable = last !== null && Math.abs(y - last) < 0.5 ? stable + 1 : 0;
+            last = y;
+            if (stable >= 3 || performance.now() - start > maxMs) resolve();
+            else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+    });
+}
+
+/**
+ * Requested visual hint: make sure at least one target is comfortably visible
+ * before the highlight starts. targets: [{ el, x1?, y1?, x2?, y2? }] (normalised
+ * region inside el, or the whole element). Returns true if it had to scroll.
+ */
+export async function revealTargets(targets) {
+    const list = (targets || []).filter((t) => t && t.el && t.el.isConnected);
+    if (!list.length) return false;
+    const bounds = visibleBounds(list[0].el);
+    if (list.some((t) => isComfortablyVisible(targetRect(t), visibleBounds(t.el)))) return false;
+
+    // Nearest target to the visible area
+    const mid = (bounds.top + bounds.bottom) / 2;
+    list.sort((a, b) => Math.abs((targetRect(a).top + targetRect(a).bottom) / 2 - mid) - Math.abs((targetRect(b).top + targetRect(b).bottom) / 2 - mid));
+    const t = list[0];
+
+    // A temporary probe positioned over the region lets the browser scroll every container.
+    let probe = t.el;
+    let temp = null;
+    if (t.x1 !== undefined && t.x1 !== null) {
+        temp = document.createElement("span");
+        temp.setAttribute("aria-hidden", "true");
+        Object.assign(temp.style, {
+            position: "absolute", pointerEvents: "none", visibility: "hidden",
+            left: `${t.x1 * 100}%`, top: `${t.y1 * 100}%`,
+            width: `${(t.x2 - t.x1) * 100}%`, height: `${(t.y2 - t.y1) * 100}%`,
+        });
+        if (getComputedStyle(t.el).position === "static") t.el.style.position = "relative";
+        t.el.appendChild(temp);
+        probe = temp;
+    }
+    const covered = Math.max(0, visibleBounds(t.el).top - Math.max(0, scrollParents(t.el)[0]?.getBoundingClientRect().top ?? 0));
+    probe.style.scrollMarginTop = `${covered + 16}px`;
+    probe.scrollIntoView({ block: "center", inline: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+    await waitForScrollToSettle(probe);
+    probe.style.scrollMarginTop = "";
+    temp?.remove();
+    return true;
+}
+
+/**
+ * Stage transition: if the new objective's anchor (heading area) isn't in a
+ * comfortable position, bring it to the top of the visible area; then move
+ * keyboard focus to it without any further scrolling.
+ */
+export async function revealStage(anchor, focusEl) {
+    if (!anchor || !anchor.isConnected) return false;
+    const b = visibleBounds(anchor);
+    const r = anchor.getBoundingClientRect();
+    const comfortable = r.top >= b.top + 4 && r.top <= b.top + (b.bottom - b.top) * 0.35;
+    let scrolled = false;
+    if (!comfortable) {
+        anchor.style.scrollMarginTop = `${Math.max(0, b.top) + 12}px`;
+        anchor.scrollIntoView({ block: "start", inline: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+        await waitForScrollToSettle(anchor);
+        anchor.style.scrollMarginTop = "";
+        scrolled = true;
+    }
+    if (focusEl && focusEl.isConnected) {
+        try { focusEl.focus({ preventScroll: true }); } catch { /* ignore */ }
+    }
+    return scrolled;
+}
+
+/** Centres a scroll box on its content (used by the "Look closer" view). */
+export function centreScroll(el) {
+    if (!el) return;
+    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
 }

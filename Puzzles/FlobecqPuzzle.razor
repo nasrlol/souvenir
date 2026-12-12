@@ -6,13 +6,13 @@
     comes from. The matched card expands and the detail lights up. The round
     order is a design choice, not a claim about geography or chronology.
 *@
-<PuzzleFrame Title="@PuzzleText.Flobecq.Title" Eyebrow="@Eyebrow"
+<PuzzleFrame @ref="_frame" Title="@PuzzleText.Flobecq.Title" Eyebrow="@Eyebrow"
              Instruction="@(_phase == Phase.Reward ? PuzzleText.Flobecq.Completed : PuzzleText.Flobecq.Intro)"
              CssClass="pz-flobecq">
     @if (_phase == Phase.Reward)
     {
         <FragmentCollection Position="2" CollectedFragmentIds="CollectedFragmentIds"
-                            AnimateNew="@(!_restored)" Message="@PuzzleText.Flobecq.FragmentMessage" />
+                            AnimateNew="@(!_restored)" Conversation="@PuzzleText.Flobecq.Conversation" />
     }
     else if (_phase == Phase.Expanded && _solved is { } solved)
     {
@@ -30,21 +30,40 @@
     }
     else if (_state.Current is { } round)
     {
-        <div class="pz-clue">
+        <div class="pz-clue" tabindex="-1" @ref="_clueEl">
             <div class="pz-lens" role="img" aria-label="@PuzzleText.Flobecq.MagnifierLabel">
                 @{ var lensImage = PuzzleAssets.FlobecqCards[round.CorrectCardId]; }
                 <img @key="round.Id" class="pz-lens-img" src="@lensImage.Src" alt="" draggable="false"
                      style="@LensCss(round, lensImage)" />
                 <span class="pz-lens-rim" aria-hidden="true"></span>
-                <span class="pz-lens-handle" aria-hidden="true"></span>
             </div>
             <div class="pz-clue-text">
-                <p class="pz-clue-count">@string.Format(PuzzleText.Flobecq.DetailCount, _state.RoundIndex + 1, _state.Rounds.Count)</p>
+                <p class="pz-clue-count" aria-live="polite">@string.Format(PuzzleText.Flobecq.DetailCount, _state.RoundIndex + 1, _state.Rounds.Count)</p>
                 <p class="pz-clue-line" @key="round.Id" data-round="@round.Id">@PuzzleText.Flobecq.Instruction</p>
+                @if (_failedImages.Count == 0)
+                {
+                    <HintBar Ladder="_hints" HintText="@HintText(round)" OnRequest="RequestHintAsync" OnShowMe="ShowMeAsync" />
+                }
             </div>
         </div>
 
-        <div class="pz-table" role="group" aria-label="Postcards of Flobecq">
+        @if (_inspecting is { } inspectId)
+        {
+            var inspectImage = PuzzleAssets.FlobecqCards[inspectId];
+            <div class="pz-inspect" data-inspecting="@inspectId" @ref="_inspectEl">
+                <div class="pz-inspect-photo" style="aspect-ratio:@inspectImage.AspectCss">
+                    <img src="@inspectImage.Src" alt="@PuzzleText.Flobecq.Alt(inspectId)" draggable="false" />
+                </div>
+                <p class="pz-caption">@PuzzleText.Flobecq.Caption(inspectId)</p>
+                <div class="pz-inspect-actions">
+                    <button type="button" class="pz-button" data-action="choose-inspected"
+                            @onclick="() => PickAsync(inspectId, _state.Cards.ToList().IndexOf(inspectId))">@PuzzleText.Flobecq.ChooseThis</button>
+                    <button type="button" class="pz-button pz-button-quiet" data-action="close-inspect" @onclick="CloseInspect">@PuzzleText.Flobecq.BackToAll</button>
+                </div>
+            </div>
+        }
+
+        <div class="pz-table @(_inspecting is not null ? "is-hidden" : null)" role="group" aria-label="@PuzzleText.Flobecq.TableLabel">
             @for (var i = 0; i < _state.Cards.Count; i++)
             {
                 var cardId = _state.Cards[i];
@@ -53,7 +72,8 @@
                 var hinted = IsFlashing && cardId == round.CorrectCardId;
                 var wrong = _wrongCard == cardId;
                 var index = i;
-                <button type="button" @key="cardId" data-card="@cardId"
+                <div class="pz-card-wrap" @key="cardId">
+                <button type="button" data-card="@cardId"
                         class="pz-card @(explored ? "is-explored" : null) @(hinted ? "is-hinted" : null) @(wrong ? "is-wrong" : null)"
                         style="--tilt:@Tilts[index % Tilts.Length]deg"
                         disabled="@explored"
@@ -74,6 +94,13 @@
                         <span class="pz-stamp" aria-hidden="true">@PuzzleText.Flobecq.Explored</span>
                     }
                 </button>
+                @if (!explored)
+                {
+                    <button type="button" class="pz-inspect-button" data-inspect="@cardId"
+                            aria-label="@string.Format(PuzzleText.Flobecq.InspectLabel, PuzzleText.Flobecq.Caption(cardId))"
+                            @onclick="() => Inspect(cardId)"><span aria-hidden="true">🔍</span></button>
+                }
+                </div>
             }
         </div>
 
@@ -87,10 +114,6 @@
         @if (_failedImages.Count > 0)
         {
             <button type="button" class="pz-button" @onclick="ShowMeAsync">@PuzzleText.Common.ContinueAnyway</button>
-        }
-        else
-        {
-            <HintBar Ladder="_hints" HintText="@HintText(round)" OnRequest="RequestHintAsync" OnShowMe="ShowMeAsync" />
         }
     }
 </PuzzleFrame>
@@ -106,11 +129,16 @@
     private readonly ElementReference[] _cardRefs = new ElementReference[4];
     private readonly HashSet<string> _failedImages = [];
     private ElementReference _expandedEl;
+    private ElementReference _clueEl;
+    private ElementReference _inspectEl;
+    private PuzzleFrame? _frame;
+    private string? _inspecting;
+    private bool _revealExpanded;
+    private bool _revealRound;
     private Phase _phase = Phase.Picking;
     private MatchRound? _solved;
     private string? _wrongCard;
     private int _wrongCount;
-    private bool _animateExpand;
     private bool _restored;
 
     [Parameter] public bool AlreadyCompleted { get; set; }
@@ -139,11 +167,40 @@
             StartTicker(seconds => _phase == Phase.Picking && _hints.Advance(seconds));
             _ = Js.InvokeVoidAsync("preload", new[] { PuzzleAssets.OgyPlatform.Src });
         }
-        if (_animateExpand)
+        if (_revealExpanded)
         {
-            _animateExpand = false;
-            await Js.InvokeVoidAsync("animateFromRemembered", _expandedEl);
+            // Bring the discovered postcard into view first; only fly it in from the
+            // table if no scrolling was needed (otherwise the start position is stale).
+            _revealExpanded = false;
+            QueueStageReveal(moveFocus: false);
+            var scrolled = await FlushStageRevealAsync(_expandedEl);
+            await Js.InvokeVoidAsync("animateFromRemembered", scrolled ? null : _expandedEl);
         }
+        else if (_revealRound)
+        {
+            _revealRound = false;
+            QueueStageReveal();
+            if (_frame is not null) await FlushStageRevealAsync(_frame.HeaderElement, _clueEl);
+        }
+        else if (_frame is not null)
+        {
+            await FlushStageRevealAsync(_frame.HeaderElement, _frame.TitleElement);
+        }
+    }
+
+    private void Inspect(string cardId)
+    {
+        if (_phase != Phase.Picking || !_state.IsAvailable(cardId)) return;
+        _hints.NoteActivity();
+        _inspecting = cardId;
+        _revealRound = false;
+        QueueStageReveal(moveFocus: false);
+    }
+
+    private void CloseInspect()
+    {
+        _inspecting = null;
+        _revealRound = true;
     }
 
     private string? HintText(MatchRound round) =>
@@ -152,12 +209,18 @@
     private async Task RequestHintAsync()
     {
         if (_phase != Phase.Picking || _state.Current is null || IsFlashing) return;
-        if (_hints.Request() >= HintLadder.MaxLevel) await FlashAsync();
+        if (_hints.Request() < HintLadder.MaxLevel) return;
+        _inspecting = null;                       // show the table, then the highlighted card
+        await Task.Yield();                       // let it render before measuring
+        var index = _state.Cards.ToList().IndexOf(_state.Current.CorrectCardId);
+        await FlashAsync([HintTarget(_cardRefs[index])]);
     }
 
     private async Task PickAsync(string cardId, int index)
     {
         if (_phase != Phase.Picking) return;
+        var fromInspect = _inspecting == cardId;
+        _inspecting = null;
         var outcome = _state.Pick(cardId);
         switch (outcome)
         {
@@ -173,7 +236,7 @@
                 }
                 break;
             case PickOutcome.Correct:
-                await Js.InvokeVoidAsync("rememberRect", _cardRefs[index]);
+                await Js.InvokeVoidAsync("rememberRect", fromInspect ? _inspectEl : _cardRefs[index]);
                 await SolvedAsync();
                 break;
         }
@@ -191,11 +254,12 @@
 
     private async Task SolvedAsync()
     {
+        CancelFlash();
         _solved = _state.Rounds[_state.RoundIndex - 1];
         _wrongCard = null;
         _hints.Reset();
         _phase = Phase.Expanded;
-        _animateExpand = true;
+        _revealExpanded = true;
         StateHasChanged();
 
         if (_state.IsComplete && _guard.TryComplete())
@@ -214,9 +278,11 @@
         if (!_state.IsComplete)
         {
             _phase = Phase.Picking;
+            _revealRound = true;
             return;
         }
         _phase = Phase.Reward;
+        QueueStageReveal();
         await RaiseReadyAsync(OnReadyToContinue);
     }
 
