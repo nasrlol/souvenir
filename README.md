@@ -27,6 +27,7 @@ With `ride=1` or `demo=1`, set `station` to `ellezelles`, `flobecq`, `ogy` or `l
 
 - Jump between stops on **Route map**, rotate and zoom in **Explore**, or follow the 13.2 km [GPX trail](wwwroot/trails/trails.gpx) with **Locate me**. The illustrated cab ride follows the modern RAVeL to the N42 north of Lessines station. Check [route notes and detours](docs/history.md) before visiting.
 - Tap Gaston for a story in French or English. His voice is synthetic. **Films** includes reconstructions of Flobecq and Ogy and a regional montage.
+- A film suggestion appears when you reach Flobecq or Ogy. Tap the preview to watch, or dismiss it for this visit. With GPS, the suggestion appears within about 100 m of the stop on the trail. The regional montage stays in **Films**.
 - Use **Compare** to slide between street photos. **360°** opens panoramas at Ellezelles and Flobecq. **3D station** opens a reconstruction at Ellezelles, Flobecq or Ogy. Drag to turn, pinch to zoom, or use the arrow keys, +, − and Home. See [photo credits and reconstruction notes](docs/history.md#street-photos-and-panoramas).
 - At Ellezelles, Flobecq and Ogy, open **Time shutter**, align the postcard by eye and slide it across the camera view. Images and GPS coordinates stay on the device.
 - Fill the **Stamp book** with eight stamps. Solve the three station puzzles in any order, assemble their fragments in the Ogy finale and finish one extra challenge at each of the four stops.
@@ -63,6 +64,7 @@ With the web app running, use Playwright and Chromium for the browser checks. Th
 
 ```powershell
 node tests/driving.cjs
+node tests/arrivals.cjs
 node tests/history.cjs
 node tests/journey.cjs
 node tests/profile.cjs

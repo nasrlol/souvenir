@@ -225,16 +225,24 @@ function ride(target, duration, byTrain) {
         if (t < 1) {
             if (automatic && sound) updateRail(t, 4*t*(1-t));
             frame = requestAnimationFrame(tick);
+            draw();
         } else {
-            distance = target;
-            direction = facing(distance, direction);
             if (automatic && sound) stopRail(true);
-            moving = automatic = false;
-            viewport.classList.remove("riding");
+            finishRide(byTrain);
         }
-        draw();
     }
     tick(start);
+}
+
+// Report the actual stop, including instant travel with reduced motion. A GPS
+// interpolation ends at a position on the trail, not necessarily a station.
+function finishRide(byTrain) {
+    distance = destination;
+    direction = facing(distance, direction);
+    moving = automatic = false;
+    viewport.classList.remove("riding");
+    draw();
+    if (byTrain) host.invokeMethodAsync("Arrived", stations.indexOf(distance));
 }
 
 function stopWatch() {
@@ -243,8 +251,8 @@ function stopWatch() {
     if (current?.id != null) current.provider.clearWatch(current.id);
 }
 
-function report(active, text, index = -1) {
-    return host.invokeMethodAsync("Position", active, text, index);
+function report(active, text, index = -1, nearStation = false) {
+    return host.invokeMethodAsync("Position", active, text, index, nearStation);
 }
 
 function message(en, fr) {
@@ -284,12 +292,19 @@ export function locate(enable) {
         if (coords.accuracy > 350) return fail(message("GPS too imprecise. Choose a station or retry.",
             "Position trop imprécise. Réessayez ou choisissez un arrêt."));
         const index = stations.reduce((best,d,i) => Math.abs(at-d) < Math.abs(at-stations[best]) ? i : best, 0);
+        // The nearest chapter can be kilometres away. Use both the distance along
+        // the route and the offset from it, with a wider exit radius for GPS drift.
+        const offset = Math.hypot(at-stations[index], error);
+        const nearStation = current.platform === index
+            ? offset <= 160
+            : coords.accuracy <= 100 && offset <= 100;
+        current.platform = nearStation ? index : -1;
         if (Math.abs(at-destination) > 2) ride(at, 900, false);
         const km = ((reverseLine ? stations.at(-1) - at : at) / 1000).toFixed(1);
         return report(true, message(
             "Following GPS · " + km + " km along the trail · nearest stop selected",
             "Suivi GPS · " + km.replace(".", ",") + " km sur le parcours · arrêt le plus proche sélectionné"
-        ), index);
+        ), index, nearStation);
     }
     try {
         current.id = provider.watchPosition(update, () => fail(), {
@@ -316,11 +331,7 @@ function stopMotion() {
     cancelAnimationFrame(frame);
     stopRail();
     if (!moving) return;
-    moving = automatic = false;
-    viewport.classList.remove("riding");
-    distance = destination;
-    direction = facing(distance, direction);
-    draw();
+    finishRide(automatic);
 }
 
 function visibility() {

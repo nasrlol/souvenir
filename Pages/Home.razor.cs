@@ -19,7 +19,7 @@ public partial class Home : IAsyncDisposable
     [SupplyParameterFromQuery(Name = "demo")] public string? Demo { get; set; }
     [SupplyParameterFromQuery(Name = "view")] public string? InitialView { get; set; }
     private StationHistory.Mode historyMode;
-    private bool reverse, boarded, starting, initialized, manual, atStation = true, passing;
+    private bool reverse, boarded, starting, initialized, manual, atStation = true, passing, filmDismissed;
     private DriverPanel? driver;
     private record Turn(string Name, string Next, int Count);
     private Turn turn = new("", "", 1);
@@ -152,7 +152,7 @@ public partial class Home : IAsyncDisposable
         boarded = true;
         if (choice.Manual)
         {
-            stop = choice.Stop;
+            SetStop(choice.Stop, true);
             panel = Panel.Ride;
             focus = "home";
             await StartDemo();
@@ -193,6 +193,7 @@ public partial class Home : IAsyncDisposable
     private async Task EndDemo()
     {
         manual = speaking = false;
+        atStation = true;
         view = "cab";
         focus = "home";
         await Invoke(map, "manual", false, stop, reverse);
@@ -202,9 +203,30 @@ public partial class Home : IAsyncDisposable
     private async Task Drive(int level)
     {
         if (!manual || !loaded) return;
-        if (level != 0) atStation = speaking = false;
+        if (level != 0)
+        {
+            SetStop(stop, false);
+            speaking = false;
+        }
         await Invoke(map, "audio", sound);
         await Invoke(map, "drive", level);
+    }
+
+    // Keep a dismissal through map changes and repeated fixes at the platform.
+    // Leaving the station makes the film eligible on the next visit.
+    private void SetStop(int index, bool arrived)
+    {
+        if (index != stop || !arrived) filmDismissed = false;
+        stop = index;
+        atStation = arrived;
+    }
+
+    [JSInvokable]
+    public void Arrived(int index)
+    {
+        if (manual || tracking || index != stop || atStation) return;
+        atStation = true;
+        StateHasChanged();
     }
 
     [JSInvokable]
@@ -214,8 +236,7 @@ public partial class Home : IAsyncDisposable
         reverse = backwards;
         if (arrived >= 0)
         {
-            stop = arrived;
-            atStation = true;
+            SetStop(arrived, true);
             StateHasChanged();
         }
         // Only the instrument panel renders for speed and distance changes.
@@ -245,16 +266,20 @@ public partial class Home : IAsyncDisposable
         StateHasChanged();
     }
     [JSInvokable] public float[] Snap(double latitude, double longitude) => route!.Nearest(latitude, longitude);
-    [JSInvokable] public async Task Position(bool active, string message, int index)
+    [JSInvokable] public async Task Position(bool active, string message, int index, bool nearStation)
     {
         if (manual || panel != Panel.Ride) return;
         tracking = active;
         status = message;
-        if (active && index >= 0 && stop != index)
+        if (active && index >= 0)
         {
-            stop = index;
-            speaking = false;
-            await Invoke(speech, "stopVoice");
+            var changed = stop != index;
+            SetStop(index, nearStation);
+            if (changed)
+            {
+                speaking = false;
+                await Invoke(speech, "stopVoice");
+            }
         }
         StateHasChanged();
     }
@@ -269,7 +294,7 @@ public partial class Home : IAsyncDisposable
         if ((uint)index >= Stations.Length || panel != Panel.Ride) return;
         if (manual)
         {
-            stop = index;
+            SetStop(index, true);
             await StartDemo();
         }
         else if (index == stop && view == "explore") await Show(Panel.Notes);
@@ -283,7 +308,8 @@ public partial class Home : IAsyncDisposable
         panel = Panel.Ride;
         speaking = tracking = transcript = ready = false;
         view = "cab";
-        stop = index;
+        // The first boarding starts at the selected platform without a ride.
+        SetStop(index, !loaded || (index == stop && atStation));
         if (loaded) status = "";
         await Invoke(map, "audio", sound);
         if (loaded) await Invoke(map, "travel", index, reverse);
@@ -302,6 +328,7 @@ public partial class Home : IAsyncDisposable
     private async Task Show(Panel next)
     {
         var pause = !hasSheet;
+        if (next == Panel.Films) filmDismissed = true;
         newFinale = next == Panel.Finale && !finished;
         ready = false;
         panel = next;

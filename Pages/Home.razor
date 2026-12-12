@@ -98,6 +98,25 @@
                 <div class="backup"><img src="@current.Card" alt="@current.Caption"/></div>
             }
         </div>
+        <div class="arrival" aria-live="polite" aria-atomic="true">
+            @if (boarded && atStation && !filmDismissed && StationFilm.ForStop(stop) is { } film)
+            {
+                <aside class="film-suggestion" @key="film" aria-label="@T("Suggested film","Film recommandé")">
+                    <button class="watch" @onclick="() => Show(Panel.Films)"
+                            aria-label="@T($"Watch {film.Title}, {film.Seconds} seconds", $"Voir le film {film.Title}, {film.Seconds} secondes")">
+                        <span class="still">
+                            <img src="@(film.Preview ?? film.Card)" alt="" width="80" height="45" decoding="async" />
+                            <RailIcon Name="play"/>
+                        </span>
+                        <span>
+                            <small>@T("Suggested film","Film recommandé") · <time datetime="PT@(film.Seconds)S">@film.Duration</time></small>
+                            <strong>@film.Title</strong>
+                        </span>
+                    </button>
+                    <button class="skip" aria-label="@T("Dismiss film suggestion","Masquer le film recommandé")" @onclick="() => filmDismissed = true">×</button>
+                </aside>
+            }
+        </div>
         <div class="status" role="status">@status</div>
         @if (manual)
         {

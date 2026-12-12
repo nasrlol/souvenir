@@ -33,12 +33,14 @@ async function selectLine(page) {
 async function manual(page) {
     const panel = page.locator(".driver-panel");
     await panel.getByRole("heading", {name:"Lessines → Ogy"}).waitFor();
+    assert.equal(await page.locator(".film-suggestion").count(), 0);
     const throttle = button(panel, "60 km/h");
     const atRest = await throttle.boundingBox();
     await click(panel,"18 km/h");
     await page.waitForFunction(() => parseInt(document.querySelector(".speed")?.textContent) >= 15);
     await click(panel,"Frein");
     await panel.locator(".brake[aria-pressed=true]").waitFor();
+    assert.equal(await page.locator(".film-suggestion").count(), 0, "Braking between stops isn't an arrival");
     const stopped = await panel.locator("output").innerText();
     await page.waitForTimeout(360);
     assert.equal(await panel.locator("output").innerText(), stopped);
@@ -52,6 +54,11 @@ async function manual(page) {
     assert.equal(parseInt(await panel.locator(".speed").innerText()), 0);
     assert.equal(await panel.locator(".brake").getAttribute("aria-pressed"), "true");
     assert.equal(await page.evaluate(() => window.gpsStarts), 0);
+    await click(page, "Voir le film Gare d’Ogy, 32 secondes");
+    await page.locator(".cinema h1").getByText("Gare d’Ogy").waitFor();
+    await click(page, "← Retour");
+    assert.equal(await page.locator(".film-suggestion").count(), 0);
+    assert.equal(await panel.locator(".brake").getAttribute("aria-pressed"), "true");
     await click(panel,"Visiter la gare →");
     await page.locator(".turn .who").getByText("Noémie").waitFor();
     await page.locator(".turn .pass").click();
@@ -84,6 +91,15 @@ async function manual(page) {
         await page.goto(new URL("/?demo=1&lang=en", origin).href);
         await page.getByRole("heading",{name:"Ellezelles → Flobecq"}).waitFor();
         assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
+        await page.goto(new URL("/?demo=1&lang=en&station=ogy", origin).href);
+        await page.locator(".film-suggestion").waitFor();
+        const throttle = button(page, "60 km/h");
+        await page.locator(".throttle button:enabled").first().waitFor();
+        assert.equal(await page.evaluate(() => document.body.scrollHeight > innerHeight), false, "Fit the dock with a film suggestion");
+        const before = await throttle.boundingBox();
+        await throttle.click();
+        await page.locator(".film-suggestion").waitFor({state:"detached"});
+        assert(Math.abs((await throttle.boundingBox()).y - before.y) <= 2, "Film strip shifted the throttle");
         assert.equal(await page.evaluate(() => window.gpsStarts), 0);
         assert.deepEqual(errors, []);
         console.log("Line cards, two players, reverse driving, braking, station arrival and direct demo passed.");

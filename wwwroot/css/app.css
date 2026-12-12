@@ -29,7 +29,7 @@ body{margin:0;background:#ede7d6;color:var(--ink);font:400 16px Inter,system-ui,
 .mast .line span{font-size:17px;font-weight:500;color:var(--red)}
 .mast .album{font-size:13px;padding:0 12px;color:#625e21;background:var(--tint);border-radius:24px}
 .ride:not([hidden]){display:flex;flex-direction:column;min-height:calc(100dvh - var(--mast))}
-.viewport{position:relative;flex:1;min-height:290px;overflow:hidden;background:var(--tint);isolation:isolate}
+.viewport{position:relative;flex:1;min-height:var(--scene-height,290px);overflow:hidden;background:var(--tint);isolation:isolate}
 .viewport:has(.overview){min-height:337px}
 .atlas,.atlas canvas,.atlas nav,.backup,.backup img{position:absolute;inset:0;width:100%;height:100%}
 .atlas:not(.overview) #rail,.atlas:not(.overview) nav,.atlas:not(.cab) #cab,.atlas:not(.explore) #explore{visibility:hidden}
@@ -55,6 +55,30 @@ body{margin:0;background:#ede7d6;color:var(--ink);font:400 16px Inter,system-ui,
 .atlas.explore~.time-tools{bottom:29px}
 .in-motion{display:none;position:absolute;top:69px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:white;padding:7px 12px;border-radius:15px;font-size:12px}
 .riding .in-motion{display:block}
+.film-suggestion {
+    display:flex;align-items:center;gap:4px;padding:8px 10px 8px 16px;
+    background:#f6f3dc;border-bottom:1px dashed var(--border)
+}
+.film-suggestion .watch {flex:1;justify-content:flex-start;gap:13px;text-align:left}
+.film-suggestion .still {display:grid;place-items:center;flex:none;position:relative}
+.film-suggestion img {display:block;border-radius:6px;object-fit:cover}
+.film-suggestion svg {
+    position:absolute;padding:5px;width:28px;height:28px;border-radius:50%;
+    background:#c4191eef;fill:white;stroke:white;box-shadow:0 1px 5px #231f2055
+}
+.film-suggestion small {display:block;color:#656126;font-size:12px;font-weight:580}
+.film-suggestion strong {display:block;margin-top:3px;font-size:16px;font-weight:650;letter-spacing:-.02em}
+.film-suggestion .skip {width:44px;font-size:25px;font-weight:400;color:#615e2b}
+/* Keep the throttle in place when the 62px film strip leaves on departure. */
+.ride:has(.film-suggestion) .viewport:not(:has(.overview)) {min-height:calc(var(--scene-height,290px) - 62px)}
+@media(max-width:350px) {
+    .film-suggestion {padding-inline:10px 6px}
+    .film-suggestion .watch {gap:9px}
+    .film-suggestion small {font-size:11px}
+}
+@media(prefers-reduced-motion:no-preference) {
+    .film-suggestion {animation:reveal .24s ease-out both}
+}
 .status:not(:empty){background:var(--tint);text-align:center;padding:8px 14px;font-size:13px}
 .story{position:relative;padding:16px 19px 13px}
 .station{gap:14px}
@@ -128,7 +152,7 @@ body:has(.journey>.sheet){overflow:hidden}
     .controls button:last-child span{display:none}
     .controls button:last-child{width:44px}
 }
-@media(max-height:650px){.viewport{min-height:248px}}
+@media(max-height:650px){.viewport{--scene-height:248px}}
 @media(hover:hover){
     .ride button:hover:not(:disabled),.mast button:hover,.notes button:hover{filter:brightness(.94)}
     .dock button:hover,.travel button:hover:not(:disabled){background:var(--tint)}
@@ -149,7 +173,7 @@ body:has(.journey>.sheet){overflow:hidden}
 .driver-panel .speed {white-space:nowrap;font-size:26px;font-variant-numeric:tabular-nums}
 .speed span {font-weight:550;font-size:14px}
 .driver-panel .destination {padding:6px 0 15px}
-.destination h1 {font-size:clamp(18px,5.25vw,24px);margin:0;font-weight:600;letter-spacing:-.03em}
+.destination h1 {font-size:clamp(18px,5.25vw,24px);line-height:1.33;margin:0;font-weight:600;letter-spacing:-.03em}
 .destination output {white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
 .throttle {display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:7px}
 .throttle button {min-height:51px;gap:5px;border:2px solid var(--border);font-size:18px;color:#625f26}
@@ -165,6 +189,11 @@ body:has(.journey>.sheet){overflow:hidden}
 .platform button:last-child {color:var(--rust)}
 .platform img {width:38px;height:38px;border-radius:50%;background:var(--tint);border:1px solid var(--olive)}
 .controls .exit-demo {color:var(--rust)}
+@media(max-height:600px) {
+    .driver-panel {padding-block:8px}
+    .driver-panel .destination {padding:2px 0 10px}
+    .driver-panel p {margin:6px 0 0}
+}
 @media(max-width:365px) {
     .controls button.exit-demo {width:auto;max-width:37%;white-space:normal}
     .platform button{font-size:12px}
