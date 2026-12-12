@@ -1,69 +1,3 @@
-@page "/parcours-historique"
-@inject IJSRuntime JS
-@inject HttpClient Http
-@implements IAsyncDisposable
-
-<!-- BANDEAU HAUT : Ville détectée + Radar de distance en temps réel -->
-<div style="position: fixed; top: 15px; left: 5%; width: 90%; z-index: 999; background: rgba(0,0,0,0.85); color: white; padding: 12px 15px; border-radius: 12px; font-family: sans-serif; box-sizing: border-box;">
-    <div style="display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-weight: bold; font-size: 15px;">
-            @(gpsActif ? $"📍 {villeActuelle.ToUpper()}" : "📡 Recherche du signal GPS...")
-        </span>
-        @if (monumentProche != null)
-        {
-            <span style="background: #28a745; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">
-                @monumentProche.Nom : @distanceProcheMeters m
-            </span>
-        }
-    </div>
-</div>
-
-<!-- POP-UP INTERACTIVE AU TOUCHER -->
-@if (lieuSelectionne != null)
-{
-    <div style="position: fixed; top: 15%; left: 5%; width: 90%; z-index: 1000; background: rgba(255, 255, 255, 0.96); color: #1a1a1a; padding: 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-family: sans-serif; box-sizing: border-box;">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="background: #0078D4; color: white; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: bold;">
-                @lieuSelectionne.Ville.ToUpper() • @lieuSelectionne.Annee
-            </span>
-            <button @onclick="FermerFiche" style="background: #eee; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; font-weight: bold;">✕</button>
-        </div>
-        <h3 style="margin: 12px 0 8px 0; font-size: 20px;">@lieuSelectionne.Nom</h3>
-        <p style="font-size: 15px; line-height: 1.5; color: #444; margin-bottom: 15px;">Archive historique de @lieuSelectionne.Ville (@lieuSelectionne.Annee).</p>
-        
-        @if (estSelectionVideo)
-        {
-            <button @onclick="() => BasculerSonVideo(lieuSelectionne.Id)" style="width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold;">
-                🔊 Activer / Couper le son d'archive
-            </button>
-        }
-    </div>
-}
-
-<!-- PANNEAU DE CONTRÔLE BAS -->
-<div style="position: fixed; bottom: 20px; left: 5%; width: 90%; z-index: 999; background: rgba(0, 0, 0, 0.82); color: white; padding: 15px; border-radius: 14px; font-family: sans-serif; box-sizing: border-box;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <span style="font-size: 14px;">Passé : <strong>@(Math.Round(opacity * 100))%</strong></span>
-        <button @onclick="LancerToutesLesVideos" style="padding: 8px 14px; border-radius: 8px; border: none; background: #0078D4; color: white; font-size: 14px; font-weight: bold;">
-            ▶️ Lancer les vidéos
-        </button>
-    </div>
-    <div style="display: flex; align-items: center; gap: 10px; font-size: 12px;">
-        <span>Présent</span>
-        <input type="range" min="0" max="1" step="0.05" value="@opacityStr" @oninput="ChangerOpacite" style="flex: 1;" />
-        <span>Passé</span>
-    </div>
-</div>
-
-<!-- SCÈNE AR -->
-<a-scene vr-mode-ui="enabled: false"
-         arjs="sourceType: webcam; videoTexture: true; debugUIEnabled: false;"
-         renderer="antialias: true; alpha: true"
-         style="width: 100vw; height: 100vh;">
-    <a-assets></a-assets>
-    <a-camera gps-new-camera="gpsMinDistance: 5" cursor="rayOrigin: mouse" raycaster="objects: .cliquable"></a-camera>
-</a-scene>
-
 @code {
     private bool gpsActif = false;
     private string villeActuelle = "";
@@ -96,7 +30,6 @@
         public string UrlVideo => $"/videos/{Ville.ToLower()}/{NomFichier}";
     }
 
-    // 1. Chargement automatique des dossiers via l'index généré par Visual Studio
     protected override async Task OnInitializedAsync()
     {
         try
@@ -113,7 +46,6 @@
                     var cheminPropre = cheminBrut.Replace("\\", "/");
                     var parties = cheminPropre.Split('/');
 
-                    // Format attendu : nomville/Nom-Lieu_Annee_Latitude_Longitude.ext
                     if (parties.Length >= 2)
                     {
                         string ville = parties[0].ToLower();
@@ -155,7 +87,6 @@
         }
     }
 
-    // 2. Démarrage du suivi GPS en continu dès l'affichage
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
@@ -165,7 +96,6 @@
         }
     }
 
-    // 3. Mise à jour en direct selon les déplacements GPS
     [JSInvokable]
     public async Task OnPositionGpsMiseAJour(double latUtilisateur, double lonUtilisateur)
     {
@@ -214,3 +144,39 @@
         var dLon = (lon2 - lon1) * Math.PI / 180.0;
         var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
                 Math.Cos(lat1 * Math.PI / 180.0) * Math.Cos(lat2 * Math.PI / 180.0) *
+                Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+        return R * c;
+    }
+
+    [JSInvokable]
+    public void OnMediaClique(int id, bool estVideo)
+    {
+        estSelectionVideo = estVideo;
+        lieuSelectionne = estVideo
+            ? ToutesLesVideos.FirstOrDefault(v => v.Id == id && v.Ville == villeActuelle)
+            : ToutesLesPhotos.FirstOrDefault(p => p.Id == id && p.Ville == villeActuelle);
+
+        StateHasChanged();
+    }
+
+    private void FermerFiche() => lieuSelectionne = null;
+
+    private async Task ChangerOpacite(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double val))
+        {
+            opacity = val;
+            await JS.InvokeVoidAsync("arHistorique.changerOpacite", opacity);
+        }
+    }
+
+    private async Task LancerToutesLesVideos() => await JS.InvokeVoidAsync("arHistorique.lancerVideos");
+    private async Task BasculerSonVideo(int id) => await JS.InvokeVoidAsync("arHistorique.basculerSon", id);
+
+    public async ValueTask DisposeAsync()
+    {
+        await JS.InvokeVoidAsync("arHistorique.arreterSuiviGps");
+        objRef?.Dispose();
+    }
+}
