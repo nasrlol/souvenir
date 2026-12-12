@@ -1,0 +1,210 @@
+@inherits PuzzleComponentBase
+@*
+    Stop 1 — Ellezelles: Discover.
+    Clues are given one at a time (someone with a bicycle, then the station's
+    name) on the original 1906 postcard; the postmark is an optional bonus.
+    Hints are only given when the player asks for them.
+*@
+<PuzzleFrame Title="@PuzzleText.Ellezelles.Title" Eyebrow="@Eyebrow"
+             Instruction="@(_phase == Phase.Reward ? PuzzleText.Ellezelles.Completed : PuzzleText.Ellezelles.Instruction)"
+             CssClass="pz-ellezelles">
+    @if (_phase == Phase.Reward)
+    {
+        <FragmentCollection Position="1" CollectedFragmentIds="CollectedFragmentIds"
+                            AnimateNew="@(!_restored)" Message="@PuzzleText.Ellezelles.FragmentMessage" />
+    }
+    else
+    {
+        <div class="pz-prompt-row">
+            <ol class="pz-steps" aria-label="Clues">
+                @foreach (var target in _state.Targets.Where(t => t.Required))
+                {
+                    var found = _state.Found.Contains(target.Id);
+                    var current = !found && _state.NextRequired?.Id == target.Id;
+                    <li class="@(found ? "is-found" : null) @(current ? "is-current" : null)">
+                        <span class="pz-visually-hidden">@PuzzleText.Ellezelles.TargetLabel(target.Id): @(found ? "found" : current ? "current clue" : "later")</span>
+                    </li>
+                }
+            </ol>
+            @if (_state.NextRequired is { } goal && _phase == Phase.Searching)
+            {
+                <p class="pz-prompt" @key="goal.Id" data-prompt="@goal.Id">@PuzzleText.Ellezelles.Prompt(goal.Id)</p>
+            }
+            @if (_state.Found.Contains(PuzzleAssets.TargetPostmark))
+            {
+                <span class="pz-bonus-chip">✓ @PuzzleText.Ellezelles.TargetLabel(PuzzleAssets.TargetPostmark)</span>
+            }
+        </div>
+
+        <PhotoSurface @ref="_photo"
+                      Image="PuzzleAssets.Ellezelles1906"
+                      Alt="@PuzzleText.Ellezelles.Alt"
+                      Interactive="@(_phase == Phase.Searching)"
+                      OnTap="HandleTapAsync"
+                      OnImageError="HandleImageError"
+                      Highlight="@(IsFlashing ? _state.NextRequired?.Region : null)"
+                      HighlightKey="FlashKey"
+                      KeyboardTargets="_keyboardTargets" />
+
+        <p class="pz-caption">@PuzzleText.Ellezelles.Caption</p>
+
+        <div class="pz-feedback" role="status" aria-live="polite">
+            @if (_observation is not null)
+            {
+                <p @key="_observationKey" class="pz-observation">@_observation</p>
+            }
+        </div>
+
+        @if (_phase == Phase.Searching)
+        {
+            @if (_imageFailed)
+            {
+                <button type="button" class="pz-button" @onclick="ContinueAnywayAsync">@PuzzleText.Common.ContinueAnyway</button>
+            }
+            else
+            {
+                <HintBar Ladder="_hints" HintText="@HintText" OnRequest="RequestHintAsync" OnShowMe="ShowMeAsync" />
+            }
+        }
+    }
+</PuzzleFrame>
+
+@code {
+    private enum Phase { Searching, Solved, Reward }
+
+    private readonly DiscoveryState _state = new(PuzzleAssets.EllezellesTargets);
+    private readonly HintLadder _hints = new();
+    private readonly CompletionGuard _guard = new();
+    private PhotoSurface? _photo;
+    private Phase _phase = Phase.Searching;
+    private string? _observation;
+    private int _observationKey;
+    private bool _imageFailed;
+    private bool _restored;
+    private IReadOnlyList<AccessibleTarget> _keyboardTargets = [];
+
+    /// <summary>Set by the host when this stop was already completed earlier.</summary>
+    [Parameter] public bool AlreadyCompleted { get; set; }
+    /// <summary>Fragments the host has recorded, for the collection display (optional).</summary>
+    [Parameter] public IReadOnlySet<string>? CollectedFragmentIds { get; set; }
+    /// <summary>Raised once, the moment the puzzle is solved.</summary>
+    [Parameter] public EventCallback<PuzzleCompletedArgs> OnCompleted { get; set; }
+    /// <summary>Raised once the reward has been presented: the host may now show its next action.</summary>
+    [Parameter] public EventCallback OnReadyToContinue { get; set; }
+    [Parameter] public string? Eyebrow { get; set; } = "Stop 1 · Discover";
+
+    private string? HintText => _state.NextRequired is { } goal && _hints.Level > 0
+        ? PuzzleText.Ellezelles.Hint(goal.Id, Math.Min(_hints.Level, 2))
+        : null;
+
+    protected override void OnInitialized()
+    {
+        _keyboardTargets = _state.Targets
+            .Select(t => new AccessibleTarget(PuzzleText.Ellezelles.TargetLabel(t.Id), t.Region,
+                () => ApplyAsync(_state.Select(t.Id))))
+            .ToList();
+    }
+
+    protected override void OnParametersSet()
+    {
+        // Restored progress only: our own completion already marked the guard, so the
+        // host echoing it back must not cut the reveal short.
+        if (AlreadyCompleted && !_guard.IsCompleted)
+        {
+            _guard.MarkAlreadyCompleted();
+            _restored = true;
+            _phase = Phase.Reward;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        if (_restored)
+        {
+            await RaiseReadyAsync(OnReadyToContinue, immediately: true);
+            return;
+        }
+        StartTicker(seconds => _phase == Phase.Searching && _hints.Advance(seconds));
+        _ = Js.InvokeVoidAsync("preload", PuzzleAssets.FlobecqCards.Values.Select(i => i.Src).ToArray());
+    }
+
+    private Task HandleTapAsync(SurfaceTap tap)
+    {
+        if (_phase != Phase.Searching) return Task.CompletedTask;
+        var result = _state.Tap(tap.X, tap.Y, tap.MinWidth, tap.MinHeight);
+        if (result.Outcome == DiscoveryOutcome.Miss)
+        {
+            _photo?.ShowMarker(MarkerSet.PointArea(tap.X, tap.Y), MarkerKind.Miss);
+            _hints.RegisterMiss();
+            return Task.CompletedTask;
+        }
+        return ApplyAsync(result);
+    }
+
+    private async Task ApplyAsync(DiscoveryResult result)
+    {
+        if (_phase != Phase.Searching || result.Target is null) return;
+        _hints.NoteActivity();
+
+        // A marker even for an already-found object: harmless, satisfying feedback.
+        _photo?.ShowMarker(result.Target.Region, MarkerKind.Found);
+        if (result.Outcome != DiscoveryOutcome.Found) return;
+
+        var wasCurrentGoal = _currentGoalId == result.Target.Id;
+        _observation = result.Target.Required && !wasCurrentGoal
+            ? $"{PuzzleText.Ellezelles.EarlyFind} {PuzzleText.Ellezelles.Observation(result.Target.Id)}"
+            : PuzzleText.Ellezelles.Observation(result.Target.Id);
+        _observationKey++;
+
+        if (result.Target.Required && wasCurrentGoal) _hints.Reset();
+        _currentGoalId = _state.NextRequired?.Id;
+
+        if (_state.IsComplete) await CompleteAsync();
+        else StateHasChanged();
+    }
+
+    private string? _currentGoalId = PuzzleAssets.TargetCyclist;
+
+    private async Task RequestHintAsync()
+    {
+        if (_phase != Phase.Searching || _state.NextRequired is null) return;
+        if (_hints.Request() >= HintLadder.MaxLevel) await FlashAsync();
+    }
+
+    private async Task ShowMeAsync()
+    {
+        if (_phase != Phase.Searching) return;
+        await ApplyAsync(_state.RevealNext());
+    }
+
+    private async Task CompleteAsync()
+    {
+        _phase = Phase.Solved;
+        StateHasChanged();
+
+        // Reported immediately: the reward presentation that follows is cosmetic,
+        // so an interrupted animation can never lose or duplicate the reward.
+        if (_guard.TryComplete())
+        {
+            await OnCompleted.InvokeAsync(new PuzzleCompletedArgs(
+                PuzzleIds.Ellezelles, PuzzleIds.EllezellesPuzzle, 1, PuzzleIds.EllezellesFragment,
+                _state.AssistanceUsed || _hints.AnyHintUsed));
+        }
+
+        // Let the last discovery land before the reward.
+        if (!await PauseAsync(1800)) return;
+        _phase = Phase.Reward;
+        await RefreshAsync();
+        await RaiseReadyAsync(OnReadyToContinue);
+    }
+
+    private void HandleImageError() => _imageFailed = true;
+
+    private async Task ContinueAnywayAsync()
+    {
+        _state.MarkAssistanceUsed();
+        while (_state.NextRequired is not null) _state.RevealNext();
+        await CompleteAsync();
+    }
+}

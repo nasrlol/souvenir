@@ -1,0 +1,121 @@
+@using souvenir.Puzzles.Content
+@using souvenir.Puzzles.Model
+@inherits PuzzleComponentBase
+@*
+    An archival photograph with an invisible, tappable surface. Taps are reported
+    in normalised coordinates, so interactive regions stay aligned at any size.
+    Temporary markers are drawn on top and fade out by themselves.
+*@
+<div class="pz-photo @(Interactive ? "is-interactive" : null) @CssClass"
+     style="aspect-ratio:@Image.AspectCss;@Style"
+     @ref="_surface">
+    @if (_failed)
+    {
+        <div class="pz-photo-missing" role="img" aria-label="@Alt">
+            <span>@PuzzleText.Common.ImageUnavailable</span>
+        </div>
+    }
+    else
+    {
+        <img class="pz-photo-img" src="@Image.Src" alt="@Alt" draggable="false"
+             width="@Image.Width" height="@Image.Height"
+             @onerror="HandleErrorAsync" @onload="HandleLoad" />
+    }
+
+    @if (Highlight is NormRect glow)
+    {
+        <div @key="HighlightKey" class="pz-glow" style="@glow.Inflate(0.25).ToCss()" aria-hidden="true"></div>
+    }
+
+    @foreach (var lit in Lit ?? [])
+    {
+        <div class="pz-lit" style="@lit.Inflate(0.3).ToCss()" aria-hidden="true"></div>
+    }
+
+    @foreach (var marker in Markers.Items)
+    {
+        <div @key="marker.Id" class="pz-marker pz-marker-@marker.Kind.ToString().ToLowerInvariant()"
+             style="@marker.Area.ToCss()" aria-hidden="true">
+            <span class="pz-marker-ring"></span>
+        </div>
+    }
+
+    @Overlay
+
+    @if (Interactive)
+    {
+        @foreach (var target in KeyboardTargets ?? [])
+        {
+            <button type="button" class="pz-a11y-target" style="@target.Area.Inflate(0.2).ToCss()"
+                    aria-label="@target.Label" @onclick="target.Activate"></button>
+        }
+    }
+</div>
+
+@code {
+    private ElementReference _surface;
+    private DotNetObjectReference<PhotoSurface>? _self;
+    private Microsoft.JSInterop.IJSObjectReference? _binding;
+    private bool _failed;
+    private bool _bindRequested;
+
+    [Parameter, EditorRequired] public PuzzleImage Image { get; set; } = default!;
+    [Parameter, EditorRequired] public string Alt { get; set; } = string.Empty;
+    [Parameter] public bool Interactive { get; set; } = true;
+    [Parameter] public EventCallback<SurfaceTap> OnTap { get; set; }
+    [Parameter] public EventCallback OnImageError { get; set; }
+    /// <summary>A temporary hint flash (the CSS animation fades it out by itself).</summary>
+    [Parameter] public NormRect? Highlight { get; set; }
+    /// <summary>Change to replay the flash.</summary>
+    [Parameter] public int HighlightKey { get; set; }
+    [Parameter] public IReadOnlyList<NormRect>? Lit { get; set; }
+    [Parameter] public IReadOnlyList<AccessibleTarget>? KeyboardTargets { get; set; }
+    [Parameter] public RenderFragment? Overlay { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter] public string? Style { get; set; }
+
+    public bool Failed => _failed;
+
+    /// <summary>Shows a temporary marker on this photograph.</summary>
+    public void ShowMarker(NormRect area, MarkerKind kind)
+    {
+        AddMarker(area, kind);
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Interactive && !_bindRequested && !_failed)
+        {
+            _bindRequested = true;
+            _self = DotNetObjectReference.Create(this);
+            _binding = await Js.BindAsync("bindTapSurface", _surface, _self);
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnSurfaceTap(double x, double y, double width, double height)
+    {
+        if (!Interactive || _failed || IsDisposed) return;
+        await OnTap.InvokeAsync(new SurfaceTap(x, y, width, height));
+    }
+
+    private void HandleLoad()
+    {
+        _failed = false;
+    }
+
+    private async Task HandleErrorAsync()
+    {
+        if (_failed) return;
+        _failed = true;
+        await OnImageError.InvokeAsync();
+    }
+
+    protected override async ValueTask OnDisposingAsync()
+    {
+        await PuzzleJs.DisposeBindingAsync(_binding);
+        _binding = null;
+        _self?.Dispose();
+    }
+}

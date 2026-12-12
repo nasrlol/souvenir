@@ -1,0 +1,160 @@
+.pz-photo {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--pz-radius-sm, 8px);
+    background: var(--pz-paper-deep, #e9dcc3);
+    box-shadow: var(--pz-shadow-soft, 0 3px 10px rgba(0, 0, 0, 0.15));
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.pz-photo.is-interactive {
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.pz-photo-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+}
+
+.pz-photo-missing {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    text-align: center;
+    color: var(--pz-ink-soft, #5d5144);
+    border: 2px dashed rgba(42, 33, 25, 0.25);
+    border-radius: inherit;
+    font-size: 0.95rem;
+}
+
+/* ---- Hint glow (strong hint) ---- */
+.pz-glow {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 999px;
+    box-shadow: 0 0 0 3px rgba(255, 214, 128, 0.85), 0 0 26px 10px rgba(255, 200, 90, 0.55);
+    /* A temporary flash (requested hint): pulses, then fades out by itself. */
+    animation: pz-glow-flash 2600ms ease-in-out forwards;
+}
+
+@keyframes pz-glow-flash {
+    0% { opacity: 0; transform: scale(1.5); }
+    12% { opacity: 1; transform: scale(1); }
+    30% { opacity: 0.45; }
+    48% { opacity: 1; }
+    66% { opacity: 0.45; }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1); }
+}
+
+/* ---- Persistent "lit" highlight (e.g. the shared round window once solved) ---- */
+.pz-lit {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 999px;
+    box-shadow: 0 0 0 3px rgba(255, 221, 140, 0.95), 0 0 22px 8px rgba(255, 205, 100, 0.6);
+    animation: pz-lit-in 700ms var(--pz-ease-spring, ease-out) both;
+}
+
+@keyframes pz-lit-in {
+    from { opacity: 0; transform: scale(1.8); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+/* ---- Temporary selection markers (auto-removed; CSS also fades them out) ---- */
+.pz-marker {
+    position: absolute;
+    pointer-events: none;
+}
+
+.pz-marker-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+}
+
+.pz-marker-found {
+    border-radius: 10px;
+    animation: pz-outline 1050ms var(--pz-ease-out, ease-out) forwards;
+}
+
+.pz-marker-found .pz-marker-ring {
+    width: 24px;
+    height: 24px;
+    border: 3px solid var(--pz-accent, #c68a22);
+    animation: pz-ripple 900ms var(--pz-ease-out, ease-out) forwards;
+}
+
+@keyframes pz-outline {
+    0% { box-shadow: 0 0 0 0 rgba(255, 210, 110, 0); outline: 3px solid rgba(255, 214, 128, 0); outline-offset: 10px; }
+    25% { box-shadow: 0 0 24px 6px rgba(255, 205, 100, 0.55); outline: 3px solid rgba(255, 214, 128, 0.95); outline-offset: 3px; }
+    70% { box-shadow: 0 0 18px 4px rgba(255, 205, 100, 0.35); outline: 3px solid rgba(255, 214, 128, 0.8); outline-offset: 3px; }
+    100% { box-shadow: 0 0 0 0 rgba(255, 205, 100, 0); outline: 3px solid rgba(255, 214, 128, 0); outline-offset: 3px; }
+}
+
+@keyframes pz-ripple {
+    0% { width: 12px; height: 12px; opacity: 1; }
+    100% { width: 140px; height: 140px; opacity: 0; border-width: 1px; }
+}
+
+.pz-marker-miss .pz-marker-ring,
+.pz-marker-near .pz-marker-ring {
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--pz-miss, rgba(0, 0, 0, 0.45));
+    animation: pz-miss 600ms ease-out forwards;
+}
+
+.pz-marker-near .pz-marker-ring {
+    border-color: var(--pz-near, #d9a441);
+}
+
+@keyframes pz-miss {
+    0% { width: 10px; height: 10px; opacity: 0.9; }
+    100% { width: 46px; height: 46px; opacity: 0; }
+}
+
+/* ---- Keyboard / screen-reader targets: invisible unless keyboard-focused ---- */
+.pz-a11y-target {
+    position: absolute;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    opacity: 0;
+    pointer-events: none;
+    border-radius: 10px;
+}
+
+.pz-a11y-target:focus-visible {
+    opacity: 1;
+    outline: 3px solid var(--pz-accent, #c68a22);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pz-glow { animation: pz-glow-fade 2600ms linear forwards; }
+    @keyframes pz-glow-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+    .pz-lit { animation: none; }
+    /* keep the (non-moving) outline fade, drop the expanding ripples */
+    .pz-marker-found .pz-marker-ring { display: none; }
+    .pz-marker-miss .pz-marker-ring, .pz-marker-near .pz-marker-ring {
+        animation: pz-fade 600ms linear forwards;
+        width: 30px;
+        height: 30px;
+    }
+    @keyframes pz-fade { from { opacity: 0.9; } to { opacity: 0; } }
+}

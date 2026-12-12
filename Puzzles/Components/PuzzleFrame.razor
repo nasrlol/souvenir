@@ -1,0 +1,34 @@
+@*
+    Root wrapper for every puzzle screen. Defines the puzzle-specific visual
+    properties (CSS custom properties) that child components inherit, and loads
+    the scoped-CSS bundle without requiring changes to index.html.
+    The values are placeholders until the UI/UX teammate's design tokens exist.
+*@
+<HeadContent>
+    <link rel="stylesheet" href="souvenir.styles.css" />
+</HeadContent>
+
+<section class="pz-frame @CssClass" aria-labelledby="@_titleId">
+    <header class="pz-header">
+        @if (!string.IsNullOrEmpty(Eyebrow))
+        {
+            <p class="pz-eyebrow">@Eyebrow</p>
+        }
+        <h2 id="@_titleId" class="pz-title">@Title</h2>
+        @if (!string.IsNullOrEmpty(Instruction))
+        {
+            <p class="pz-instruction">@Instruction</p>
+        }
+    </header>
+    @ChildContent
+</section>
+
+@code {
+    private readonly string _titleId = "pz-title-" + Guid.NewGuid().ToString("N")[..8];
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Eyebrow { get; set; }
+    [Parameter] public string? Instruction { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
