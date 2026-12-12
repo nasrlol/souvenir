@@ -259,7 +259,7 @@ export function locate(enable) {
         "GPS indisponible. Choisissez un arrêt."));
     const current = watch = { provider, sequence: 0 };
     report(true, message("Finding your position…", "Recherche de votre position…"));
-    function fail(text = message("Location unavailable. Select a station to travel automaticly.",
+    function fail(text = message("Location unavailable. Choose a station to continue.",
         "Localisation indisponible. Choisissez un arrêt pour continuer.")) {
         if (watch !== current) return;
         stopWatch();

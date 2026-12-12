@@ -28,8 +28,13 @@ export function open(id, root, slug, photos, heading) {
         if (viewer && !animation && !signal.aborted) animation = requestAnimationFrame(draw);
     }
     if (slider) {
+        const [earlier, recent] = frame.querySelectorAll(".date-pair span");
         function update() {
-            frame.style.setProperty("--split",slider.value+"%");
+            const value = slider.valueAsNumber;
+            frame.style.setProperty("--split",value+"%");
+            earlier.hidden = value < 24;
+            recent.hidden = value > 78;
+            slider.setAttribute("aria-valuetext", earlier.textContent+" "+value+"%, "+recent.textContent+" "+(100-value)+"%");
             invalidate();
         }
         slider.addEventListener("input", update, {signal});

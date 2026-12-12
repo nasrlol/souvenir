@@ -233,7 +233,9 @@ export async function panorama(canvas, photos, initialHeading, signal, redraw) {
     return {
         draw(split = .5) {
             if (!renderer || !canvas.width || !canvas.height) return;
-            for (let i = 0; i < photos.length; i++) offsets[i] = .5 + yaw - photos[i].heading / 360;
+            // A small relative correction aligns the distant road across lanes.
+            for (let i = 0; i < photos.length; i++)
+                offsets[i] = .5 + yaw + ((photos[i].alignment || 0) - photos[i].heading) / 360;
             renderer.draw(photos.length === 1 ? 1 : clamp(split, 0, 1), offsets, Math.sin(pitch), Math.cos(pitch), zoom);
         },
         move(dx, dy) {

@@ -17,3 +17,9 @@ The cab renderer samples the GPX route at roughly 10 m intervals into an interle
 - `idleFrames` and `idleMainThreadTaskMs` cover one second after arrival or after releasing the map. No Playwright page polling runs during either window.
 
 Run multiple trials on the same machine and build when comparing changes. The test checks renderer selection, page errors, a sustained ride, map interaction, hidden cab activity and idle draws. Timing measurements are descriptive so contention from a busy machine does not turn a functional check into a flaky one. Profile a real phone separately for thermal throttling, battery and perceived motion.
+
+## Station viewer
+
+Run `node tests/history.cjs` to check lazy loading, keyboard controls, camera release, date changes, rendering after rotation and zoom, and idle draw counts. The test also disables WebGL to exercise the software panorama and return to photographs.
+
+Each visit imports only the selected station model. The static scene uses one interleaved buffer and renders the sun depth map once. A drag schedules at most one draw per animation frame. A panorama uses one texture per date and clips each to the divider. Its software fallback caps the projection at 240,000 pixels and updates just the changed strip on a date swipe. Switching tabs or leaving the sheet cancels pending work and disposes the renderer.

@@ -16,6 +16,9 @@ Open the line picker in [French](http://localhost:5161/) or [English](http://loc
 | --- | --- |
 | [Cab at Ogy](http://localhost:5161/?ride=1&station=ogy&lang=en) | The first-person ride, skipping the picker |
 | [Manual driving](http://localhost:5161/?demo=1&lang=en) | A 24× simulation with speed controls, brakes and automatic station stops |
+| [Ellezelles across the years](http://localhost:5161/?view=street&station=ellezelles&lang=en) | The historic postcard, two recent views of the track bed and the 2020 street side |
+| [Flobecq in 360°](http://localhost:5161/?view=360&station=flobecq&lang=en) | Pan the crossing and slide between December 2024 and April 2025 |
+| [Ogy in 3D](http://localhost:5161/?view=3d&station=ogy&lang=en) | Orbit the reconstruction, zoom and look from the street side |
 | [Flobecq archive](http://localhost:5161/parcours-historique?station=flobecq) | Postcards and station history |
 
 With `ride=1` or `demo=1`, set `station` to `ellezelles`, `flobecq`, `ogy` or `lessines`. Use `lang=fr` to restore French.
@@ -24,6 +27,7 @@ With `ride=1` or `demo=1`, set `station` to `ellezelles`, `flobecq`, `ogy` or `l
 
 - Jump between stops on **Route map**, rotate and zoom in **Explore**, or follow the 13.2 km [GPX trail](wwwroot/trails/trails.gpx) with **Locate me**. The illustrated cab ride follows the modern RAVeL to the N42 north of Lessines station. Check [route notes and detours](docs/history.md) before visiting.
 - Tap Gaston for a story in French or English. His voice is synthetic. **Films** includes reconstructions of Flobecq and Ogy and a regional montage.
+- Use **Compare** to slide between street photos. **360°** opens panoramas at Ellezelles and Flobecq. **3D station** opens a reconstruction at Ellezelles, Flobecq or Ogy. Drag to turn, pinch to zoom, or use the arrow keys, +, − and Home. See [photo credits and reconstruction notes](docs/history.md#street-photos-and-panoramas).
 - At Ellezelles, Flobecq and Ogy, open **Time shutter**, align the postcard by eye and slide it across the camera view. Images and GPS coordinates stay on the device.
 - Fill the **Stamp book** with eight stamps. Solve the three station puzzles in any order, assemble their fragments in the Ogy finale and finish one extra challenge at each of the four stops.
 
@@ -59,6 +63,7 @@ With the web app running, use Playwright and Chromium for the browser checks. Th
 
 ```powershell
 node tests/driving.cjs
+node tests/history.cjs
 node tests/journey.cjs
 node tests/profile.cjs
 ```

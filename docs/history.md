@@ -36,3 +36,30 @@ The [puzzle notes](../Puzzles/README.md) identify details visible in the scans, 
 Gaston is a fictional conductor with a synthetic voice. The cab ride and the three [supplied films](../resources/ai-renders/) are reconstructions. The camera shutter uses the original postcard scans. The railway worker portrait has no confirmed location, date or identity.
 
 The [film collection](../Components/StationFilms.razor) associates the Flobecq and Ogy films with their respective chapters. The Flobecq film shows a poster for festivities on 8 June 1882. The railway opening date was 5 June. The Ogy finale pairs its meadow view with the matching film. The montage spans multiple places and is available from the collection. No film in this set has been confirmed for Ellezelles or Lessines.
+
+## Street photos and panoramas
+
+The [street photographs](../wwwroot/street/) and their adapted WebP copies are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The game credits the photographer and links to the source under each view. [StationViews.cs](../Services/StationViews.cs) maps the source IDs and dates to the local images. All are resized and recompressed. The Ellezelles and Flobecq June 2025 images are cropped. The Ellezelles 2024 track view is a flat projection from a spherical photograph.
+
+| Place | Images and authors | What can be compared |
+|---|---|---|
+| Ellezelles | [Hugo.3329, July 2020](https://commons.wikimedia.org/wiki/File:Emplacement_de_l%27ancienne_gare_d%27Ellezelles.jpg), [Mizuna, December 2024](https://api.panoramax.xyz/?pic=899400b2-d92c-4b25-a3d5-a78b20dad2de), [JeanRonse, June 2025](https://api.panoramax.xyz/?pic=d7a31aba-8f1f-48ea-a64d-5b799e7cd312) | The two recent cameras were about 2.3 m apart looking east along the track bed. The 2020 picture shows the other side. The [December 2024 panorama by Mizuna](https://api.panoramax.xyz/?pic=7f9efc78-5ebd-45e9-8e82-0b9730db8836) is at the crossing. |
+| Flobecq | [Ludwig Dupas, May 2020](https://commons.wikimedia.org/wiki/File:Gare_de_Flobecq_%281%29.jpg), [JeanRonse, June 2025](https://api.panoramax.xyz/?pic=2f02364b-9a6a-44c9-b597-bf7cf7957d70) | The street side of the station from different positions on the square. |
+| Flobecq 360° | Mizuna, [6 December 2024](https://api.panoramax.xyz/?pic=48795200-c297-4abd-a4e0-a94f555753d9) and [2 April 2025](https://api.panoramax.xyz/?pic=713e9063-cbbc-4bcf-811f-aa27e7d8bb09) | A nearby crossing seen from opposite lanes. The recorded positions differ by about 19 m. The viewer adjusts the second heading by 2° to line up the distant road. Nearby objects shift as the slider moves. |
+| Ogy | [vjyblauw, published by July 2023](https://api.panoramax.xyz/?pic=a5e8735c-4c55-4d1c-ac13-7280c4b1df06), JeanRonse, June 2025 [crossing](https://api.panoramax.xyz/?pic=f963e78a-81e0-4d1c-b685-256cb8879318) and [approach](https://api.panoramax.xyz/?pic=c06d3b9d-961a-4b8d-8c03-c8c91afa7eb5) | The sign at the cycling crossing appears in two views. The meadow postcard looks towards the old railway from a different angle. |
+| Lessines | [vjyblauw, published by July 2023](https://api.panoramax.xyz/?pic=243a6a35-51c8-4cdd-b775-9071ea5285a4), JeanRonse, June 2025 [gateway](https://api.panoramax.xyz/?pic=84c5d9de-5f8d-4c79-ad63-7aca810713a4) and [crossing](https://api.panoramax.xyz/?pic=3a8566eb-4ea7-4ffa-952b-2819d5ce10c4) | Both gateway views are about 195 m before the N42. The N42 view stands alone. |
+
+Two images came to Panoramax through MapComplete in 2024. The earlier contributions at [Ogy](https://www.openstreetmap.org/changeset/138927502) and [Lessines](https://www.openstreetmap.org/changeset/138929514) establish publication by 24 July 2023. The original files have no capture date.
+
+## Reconstructing the stations
+
+The three models use the [project’s postcards](../resources/postcards/) for the outlines, gables, openings and canopies. Window layouts hidden in the photographs, distances, colours, the surrounding fields and most furnishings are interpretations. The models are independent station scenes. They cannot establish exact property boundaries, former track alignments or the date of a scan.
+
+- [La Saga des Gares](https://www.lasagadesgares.be/wordpress/ellezelles/) describes the three-bay block, waiting room, service court, three passenger tracks and island shelter at Ellezelles.
+- [Flobecq](https://www.garesbelges.be/flobecq.htm) uses the station square, hotel and platform views for the brick station and iron canopy.
+- [Ogy](https://www.garesbelges.be/ogy.htm) uses the meadow, frontage and platform views for the round gable openings, fence, pole and sheltered platform.
+- Lessines has no station reconstruction. The route ends before the urban station and the location of the Baraque Marcel postcard remains unconfirmed.
+
+## Other lines
+
+Ticket artwork and the cancellation mark come from the supplied LLDS HTML prototype. The other tickets point to Wallonia’s guides for [L86](https://ravel.wallonie.be/home/itineraires/local/ligne-86.html), [L98](https://ravel.wallonie.be/home/itineraires/local/lignes-98-du-borinage/de-cuesmes-mons-a-quievrain.html), [L142](https://ravel.wallonie.be/home/itineraires/local/ligne-142/de-jodoigne-a-namur.html) and [L613 with L163](https://ravel.wallonie.be/home/itineraires/local/lignes-613-et-163/de-houffalize-a-bastogne.html). Their distances apply to the selected RAVeL sections. L87 is the playable route.

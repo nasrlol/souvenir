@@ -1,6 +1,6 @@
 <HeadContent><link href="css/history.css" rel="stylesheet" /></HeadContent>
 
-<section class="sheet station-history" role="dialog" aria-modal="true" aria-labelledby="views-title" @ref="root">
+<section class="sheet station-history" role="dialog" aria-modal="true" aria-labelledby="views-title" data-place="@Place.Slug" @ref="root">
     <header>
         <button class="views-back" aria-label="@T("Back to train","Retour au train")" @onclick="OnClose">‹</button>
         <div><small>@T("Then and now", "Hier et aujourd’hui") · L87</small><h1 id="views-title">@Place.Name</h1></div>
@@ -32,7 +32,7 @@
                     <img class="view-old" src="@(mode == Mode.Postcard ? $"puzzles/img/{Place.ShutterFile}" : Earlier.Src)"
                          alt="@(mode == Mode.Postcard ? Place.ShutterCaption : Description)" draggable="false" />
                 }
-                <img class="view-new" src="@Recent.Src" alt="@Description" draggable="false" />
+                <div class="view-new"><img src="@Recent.Src" alt="@Description" draggable="false" /></div>
             }
             else
             {

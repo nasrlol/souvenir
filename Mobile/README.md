@@ -30,4 +30,5 @@ Run `node --test tests/phone.cjs` with Node.js 22.16 or later to exercise GPS an
 - In airplane mode, choose L87, visit each stop, play its narration, watch the Ogy and Flobecq films and complete a puzzle. Check that the stamp survives an app restart.
 - Deny location access and check manual travel. Enable precise location, switch away from the app and confirm that tracking stops. Return and start location again.
 - Open the shutter, allow camera access, slide the divider, then leave the shutter. Confirm that Android’s camera indicator switches off. On Android 8 or later, also deny access and check the photo picker fallback.
+- In **Compare**, drag the Flobecq panorama, move the year divider and open **3D station**. The panorama supports a software fallback. The station renderer requires WebGL 2. At Lessines, check the gateway comparison and the independent photo of the N42 crossing.
 - Online, connect a second device using the same server and family code. Refresh the album and check the ranking.

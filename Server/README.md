@@ -18,6 +18,8 @@ Run `./Server/Test-Family.ps1` in PowerShell 7.3 or later. This builds the Relea
 
 Generate a room code and player ID independently from 16 cryptographically random bytes each, encoded as 32 lowercase hexadecimal characters. Share the room code only with participants. Keep the player ID stable across sessions.
 
+On localhost and same-origin HTTPS deployments, the game can share an invitation ending in `#family=<room-code>`. The client removes the fragment from the address bar and prompts the recipient to join before syncing. A link contains no server address or player ID. For a separate API host, enter the HTTPS address and code manually.
+
 - `GET /family/{room}` returns an empty array for an unknown valid room.
 - `POST /family/{room}` accepts JSON such as `{"player":"6701c4d3023a42bbac6e41cb8e77634a","name":"Zoé","card":"ogy"}`.
 - Each player appears on the shared board after their first award. That award fixes the nickname for this room and player ID. Names must be nonblank and contain at most 20 UTF-16 code units with no control characters.

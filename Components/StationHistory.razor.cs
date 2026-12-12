@@ -69,8 +69,8 @@ public partial class StationHistory : IAsyncDisposable
     {
         Mode.Model => T("The buildings follow the old postcards. Dimensions, colours and surroundings are estimates.",
             "Les bâtiments reprennent les cartes postales anciennes. Les dimensions, les couleurs et les environs sont estimés."),
-        Mode.Panorama when Stop == 1 => T("Watch the tree by the crossing. The cameras faced opposite ways in different lanes. The views turn together, with a slight offset.",
-            "Observez l’arbre près du passage. Les prises de vue proviennent de deux voies opposées. Les panoramas tournent ensemble, avec un décalage."),
+        Mode.Panorama when Stop == 1 => T("Follow the crossing to the trees. The two cameras were in opposite lanes, so nearby objects shift as you compare.",
+            "Suivez le passage jusqu’aux arbres. Les photos ont été prises depuis deux voies opposées. Les objets proches se décalent quand on compare."),
         Mode.Panorama => T("Look for the red brick building at the crossing. This bicycle panorama tilts in places.",
             "Repérez le bâtiment en briques rouges au carrefour. Ce panorama pris à vélo penche par endroits."),
         Mode.End => T("The route ends here, north of Lessines. The location of the Baraque Marcel postcard remains uncertain.",
