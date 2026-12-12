@@ -8,6 +8,12 @@ export function language(requested) {
         else lang = localStorage.getItem("souvenir.lang");
     } catch { /* Private browsing can disable local storage. */ }
     document.documentElement.lang = lang === "en" ? "en" : "fr";
+    const banner = document.getElementById("blazor-error-ui");
+    if (banner) {
+        banner.querySelector("span").textContent = lang === "en" ? "Your journey was interrupted." : "Le voyage a été interrompu.";
+        banner.querySelector(".reload").textContent = lang === "en" ? "Reload" : "Recharger";
+        banner.querySelector(".dismiss").ariaLabel = lang === "en" ? "Dismiss message" : "Fermer le message";
+    }
     return lang !== "en";
 }
 

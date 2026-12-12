@@ -5,7 +5,9 @@
 :root{--ink:#231f20;--paper:#fffdf2;--red:#e42127;--rust:#be181d;--olive:#77732f;--border:#b8b248;--tint:#eae7bf;--brass:#b8b248;--mast:calc(65px + env(safe-area-inset-top))}
 body{margin:0;background:#ede7d6;color:var(--ink);font:400 16px Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .loading{height:100dvh;display:grid;place-items:center;background:var(--paper)}
-#blazor-error-ui{display:none;position:fixed;inset:auto 0 0;padding:16px;background:var(--paper);z-index:200}
+#blazor-error-ui{display:none;position:fixed;inset:auto 0 0;z-index:1000;color-scheme:only light;background:var(--paper);box-shadow:0 -1px 5px #231f2033;padding:6px calc(58px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+#blazor-error-ui .reload{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--rust)}
+#blazor-error-ui .dismiss{position:absolute;top:3px;right:calc(6px + env(safe-area-inset-right));width:44px;height:44px;cursor:pointer;background:transparent;border:0;color:inherit;font-size:26px}
 .journey{max-width:510px;margin:auto;background:var(--paper);position:relative;min-height:100dvh;box-shadow:0 12px 70px #231f2026}
 .journey button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .journey button:disabled{opacity:.52;cursor:default}

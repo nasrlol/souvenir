@@ -21,10 +21,10 @@
         <div class="loading" role="status"><img src="l87.svg" alt="Les lignes du souvenir · L87" width="136" height="136"/></div>
     </div>
 
-    <div id="blazor-error-ui">
-        Le voyage a été interrompu.
+    <div id="blazor-error-ui" role="alert">
+        <span>Le voyage a été interrompu.</span>
         <a href="." class="reload">Recharger</a>
-        <span class="dismiss">🗙</span>
+        <button type="button" class="dismiss" aria-label="Fermer le message">×</button>
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
 </body>

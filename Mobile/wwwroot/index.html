@@ -14,8 +14,10 @@
             <img src="l87.svg" width="136" height="136" alt="Les lignes du souvenir · L87">
         </div>
     </div>
-    <div id="blazor-error-ui" style="display:none">
-        Le voyage a été interrompu. <a href="." class="reload">Recharger</a>
+    <div id="blazor-error-ui" role="alert">
+        <span>Le voyage a été interrompu.</span>
+        <a href="." class="reload">Recharger</a>
+        <button type="button" class="dismiss" aria-label="Fermer le message">×</button>
     </div>
     <script src="phone.js"></script>
     <script src="js/arInterop.js"></script>
