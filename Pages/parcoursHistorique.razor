@@ -1,0 +1,154 @@
+@page "/parcours-historique"
+@inject IJSRuntime JS
+@implements IDisposable
+
+<!-- 1. POP-UP INTERACTIVE (S'ouvre quand le visiteur touche une photo ou une vidéo) -->
+@if (lieuSelectionne != null)
+{
+    <div style="position: fixed; top: 12%; left: 5%; width: 90%; z-index: 1000; background: rgba(255, 255, 255, 0.96); color: #1a1a1a; padding: 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-family: sans-serif; box-sizing: border-box;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="background: #0078D4; color: white; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: bold;">
+                Époque : @lieuSelectionne.Annee
+            </span>
+            <button @onclick="FermerFiche" style="background: #eee; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; font-weight: bold; cursor: pointer;">✕</button>
+        </div>
+        
+        <h3 style="margin: 12px 0 8px 0; font-size: 20px;">@lieuSelectionne.Nom</h3>
+        <p style="font-size: 15px; line-height: 1.5; color: #444; margin-bottom: 15px;">@lieuSelectionne.Description</p>
+        
+        @if (estSelectionVideo)
+        {
+            <button @onclick="() => BasculerSonVideo(lieuSelectionne.Id)" style="width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer;">
+                🔊 Activer / Couper le son d'archive
+            </button>
+        }
+    </div>
+}
+
+<!-- 2. PANNEAU DE CONTRÔLE BAS (Curseur Avant/Après + Lancement Vidéo) -->
+<div style="position: fixed; bottom: 20px; left: 5%; width: 90%; z-index: 999; background: rgba(0, 0, 0, 0.82); color: white; padding: 15px; border-radius: 14px; font-family: sans-serif; box-sizing: border-box;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <span style="font-size: 14px;">Passé : <strong>@(Math.Round(opacity * 100))%</strong></span>
+        <button @onclick="LancerToutesLesVideos" style="padding: 8px 14px; border-radius: 8px; border: none; background: #0078D4; color: white; font-size: 14px; font-weight: bold; cursor: pointer;">
+            ▶️ Lancer les vidéos
+        </button>
+    </div>
+    
+    <div style="display: flex; align-items: center; gap: 10px; font-size: 12px;">
+        <span>Présent</span>
+        <input type="range" min="0" max="1" step="0.05" value="@opacityStr" @oninput="ChangerOpacite" style="flex: 1;" />
+        <span>Passé</span>
+    </div>
+</div>
+
+<!-- 3. SCÈNE DE RÉALITÉ AUGMENTÉE (Remplie automatiquement par arInterop.js) -->
+<a-scene vr-mode-ui="enabled: false"
+         arjs="sourceType: webcam; videoTexture: true; debugUIEnabled: false;"
+         renderer="antialias: true; alpha: true"
+         style="width: 100vw; height: 100vh;">
+
+    <a-assets></a-assets>
+
+    <!-- Caméra GPS + Curseur tactile pour cliquer sur les médias -->
+    <a-camera gps-new-camera="gpsMinDistance: 5" cursor="rayOrigin: mouse" raycaster="objects: .cliquable"></a-camera>
+
+</a-scene>
+
+@code {
+    private double opacity = 0.85;
+    private string opacityStr => opacity.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private PointHistorique? lieuSelectionne;
+    private bool estSelectionVideo = false;
+    private DotNetObjectReference<ParcoursHistorique>? objRef;
+
+    public class PointHistorique
+    {
+        public int Id { get; set; }
+        public string Nom { get; set; } = "";
+        public string Annee { get; set; } = "";
+        public string Description { get; set; } = "";
+        public double Latitude { get; set; }
+        public double Longitude { get; set; }
+        public string Url { get; set; } = "";
+        public int Largeur { get; set; } = 15;
+        public int Hauteur { get; set; } = 10;
+    }
+
+    // Dossier /images/
+    private List<PointHistorique> Photos = new()
+    {
+        new PointHistorique 
+        { 
+            Id = 1, 
+            Nom = "Beffroi de Courtrai", 
+            Annee = "1905",
+            Description = "Vue des anciennes halles aux draps accolées au beffroi avant leur destruction.",
+            Latitude = 50.8280, 
+            Longitude = 3.2649, 
+            Url = "/images/beffroi-1905.jpg",
+            Largeur = 15,
+            Hauteur = 10
+        }
+    };
+
+    // Dossier /videos/
+    private List<PointHistorique> Videos = new()
+    {
+        new PointHistorique 
+        { 
+            Id = 1, 
+            Nom = "Grand-Place animée", 
+            Annee = "1920",
+            Description = "Scène de vie quotidienne et marché hebdomadaire filmés au début du XXe siècle.",
+            Latitude = 50.8276, 
+            Longitude = 3.2645, 
+            Url = "/videos/place-1920.mp4",
+            Largeur = 16,
+            Hauteur = 9
+        }
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            objRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("arHistorique.initialiserScene", Photos, Videos, opacity, objRef);
+        }
+    }
+
+    [JSInvokable]
+    public void OnMediaClique(int id, bool estVideo)
+    {
+        estSelectionVideo = estVideo;
+        lieuSelectionne = estVideo
+            ? Videos.FirstOrDefault(v => v.Id == id)
+            : Photos.FirstOrDefault(p => p.Id == id);
+
+        StateHasChanged();
+    }
+
+    private void FermerFiche() => lieuSelectionne = null;
+
+    private async Task ChangerOpacite(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double val))
+        {
+            opacity = val;
+            await JS.InvokeVoidAsync("arHistorique.changerOpacite", opacity);
+        }
+    }
+
+    private async Task LancerToutesLesVideos()
+    {
+        await JS.InvokeVoidAsync("arHistorique.lancerVideos");
+    }
+
+    private async Task BasculerSonVideo(int id)
+    {
+        await JS.InvokeVoidAsync("arHistorique.basculerSon", id);
+    }
+
+    public void Dispose() => objRef?.Dispose();
+}
