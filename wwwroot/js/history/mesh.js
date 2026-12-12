@@ -112,15 +112,15 @@ export class Mesh {
             axis === "y" ? -Math.PI/2 : 0, axis === "x" ? Math.PI/2 : 0);
     }
 
-    triangle(a,b,c,hex) {
+    triangle(a,b,c,tint,bothSides = true) {
         const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2];
         const vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2];
         const x=uy*vz-uz*vy, y=uz*vx-ux*vz, z=ux*vy-uy*vx;
         const length = Math.hypot(x,y,z);
         if (!length) return;
-        const nx=x/length, ny=y/length, nz=z/length, color=rgb(hex);
+        const nx=x/length, ny=y/length, nz=z/length, color=typeof tint === "string" ? rgb(tint) : tint;
         for (const p of [a,b,c]) this.#vertex(p[0],p[1],p[2],nx,ny,nz,color);
-        for (const p of [a,c,b]) this.#vertex(p[0],p[1],p[2],-nx,-ny,-nz,color);
+        if (bothSides) for (const p of [a,c,b]) this.#vertex(p[0],p[1],p[2],-nx,-ny,-nz,color);
     }
 
     sign(x,y,z,width,height,text,ry=0) {

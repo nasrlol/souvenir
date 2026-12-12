@@ -117,6 +117,9 @@ body:has(.shutter[open]) { overflow:hidden }
 .sh-split:active i { background:#b6151a }
 .shutter footer { text-align:center;padding:18px 16px max(22px,env(safe-area-inset-bottom)) }
 .sh-caption { margin:0 0 8px;color:var(--olive);font-size:18px;font-weight:500 }
+.sh-cards { display:flex;gap:6px;margin-bottom:10px }
+.sh-cards button { flex:1;padding:5px 7px;font-size:13px;line-height:1.25;color:#5e5a25 }
+.sh-cards button[aria-pressed=true] { background:var(--ink);border-color:var(--ink);color:var(--paper) }
 .sh-message { min-height:2.8em;text-wrap:pretty }
 .sh-actions,.sh-align,.sh-align label {
   display:flex;

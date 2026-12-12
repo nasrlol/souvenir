@@ -1,6 +1,9 @@
 <section class="driver-panel" aria-label="@T("Manual driving", "Conduite manuelle")">
     <div class="driver-top">
-        <small>@T("Manual driving", "Conduite manuelle") · @T("Demo", "Démo") ×24</small>
+        <small><span>@T("Manual driving", "Conduite manuelle") · </span>@T("Demo", "Démo") ×24</small>
+        <button class="ask-driver" disabled="@(!Ready)" @onclick="OnAsk" aria-label="@T("Ask Gaston", "Demander à Gaston")">
+            @T("Ask Gaston", "Questions à Gaston")
+        </button>
         <strong class="speed">@speed <span>km/h</span></strong>
     </div>
     <div class="destination">
@@ -46,6 +49,7 @@
     [Parameter] public bool Speaking { get; set; }
     [Parameter] public EventCallback<int> OnSpeed { get; set; }
     [Parameter] public EventCallback OnSpeak { get; set; }
+    [Parameter] public EventCallback OnAsk { get; set; }
     [Parameter] public EventCallback OnEnd { get; set; }
 
     private static readonly int[] Speeds = [18, 36, 60];

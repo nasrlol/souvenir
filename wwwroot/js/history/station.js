@@ -1,5 +1,6 @@
 import { Mesh } from "./mesh.js";
 import { grounds } from "./grounds.js";
+import { conductor } from "./guide.js";
 
 const stations = {
     ellezelles: () => import("./ellezelles.js"),
@@ -38,6 +39,7 @@ precision highp float;
 precision highp sampler2DShadow;
 in vec3 world, face, tint, light;
 uniform sampler2DShadow shadows;
+uniform bool conductorPresent;
 uniform vec3 eye;
 out vec4 pixel;
 const vec3 sun = normalize(vec3(-.62, 1., .57));
@@ -52,6 +54,10 @@ void main() {
     vec3 ambient = vec3(.70,.74,.83) * (.93 + .07*face.y);
     vec3 warm = vec3(.56,.49,.35)*exposure*lit;
     vec3 rgb = tint*(ambient+warm);
+    if(conductorPresent && abs(world.y)<.03) {
+        vec2 d=(world.xz-vec2(.025,2.8))*vec2(1.7,2.8);
+        rgb*=.62+.38*smoothstep(.03,1.,dot(d,d));
+    }
     // Fine mineral grain to break up large expanses of paving and plaster.
     vec3 p = fract(floor(world*22.)*.1031);
     p += dot(p,p.yzx+33.33);
@@ -101,7 +107,7 @@ function sunlight(gl, count) {
     const sky = programFor(gl,true);
     const depth = gl.createTexture();
     const fb = gl.createFramebuffer();
-    const size = 1536;
+    const size = Math.min(1536, gl.getParameter(gl.MAX_TEXTURE_SIZE));
     gl.bindTexture(gl.TEXTURE_2D,depth);
     gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT16,size,size);
     for (const wrap of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])
@@ -129,7 +135,7 @@ function scenery(build, slug) {
     return mesh.vertices();
 }
 
-export async function station(canvas, slug, signal) {
+export async function station(canvas, slug, signal, withGuide = false) {
     const module = await stations[slug]();
     if (signal.aborted) return;
     const gl = canvas.getContext("webgl2", { alpha:true, antialias:true, powerPreference:"low-power" });
@@ -139,44 +145,80 @@ export async function station(canvas, slug, signal) {
     const buffer = upload(gl,data);
     const depth = sunlight(gl,count);
     const program = programFor(gl,false);
-    const uniforms = Object.fromEntries(["eye","right","up","back","lens"].map(
+    const uniforms = Object.fromEntries(["eye","right","up","back","lens","conductorPresent"].map(
         name => [name,gl.getUniformLocation(program,name)]));
 
-    let yaw, elevation, scale;
+    // Keep scenery and conductor in separate vertex arrays. Both draw through
+    // the same camera and depth buffer, so columns correctly hide the figure.
+    let actor;
+    if (withGuide) {
+        try { actor = await conductor(gl,signal,slug); }
+        catch (error) { if (!signal.aborted) console.warn("Station without conductor",error); }
+    }
+    const heading=slug==="ogy" ? 1.18 : -1.18;
+    const [gx, gy, gz] = actor?.gaze ?? [0,1.54,0];
+    const eyeX = gx*Math.cos(heading)+gz*Math.sin(heading);
+    const eyeZ = gz*Math.cos(heading)-gx*Math.sin(heading);
+    let yaw, elevation, scale, subject = "station", speech, start;
     function reset() {
-        yaw = slug === "ogy" ? .69 : -.48;
-        elevation = .22;
+        yaw = subject === "eyes" ? heading+Math.PI : subject === "guide" ? heading :
+            slug === "ogy" ? .69 : -.48;
+        elevation = subject === "eyes" ? -.03 : subject === "guide" ? .11 : .22;
         scale = 1;
+    }
+    function focus(next) {
+        subject=next;
+        reset();
     }
     reset();
     return {
-        reset,
+        reset, focus, hasGuide:!!actor,
+        speak(level) { speech=level; start=performance.now(); },
         move(dx,dy) {
             yaw -= dx*.009;
-            elevation = Math.min(1.34, Math.max(-.065, elevation+dy*.007));
+            const min=subject==="station"?-.065:subject==="eyes"?-1.24:-.32;
+            elevation = Math.min(1.34, Math.max(min, elevation+dy*.007));
         },
         zoom(factor) { scale = Math.max(.69,Math.min(3.2,scale*factor)); },
         side() { yaw += Math.PI; },
-        draw() {
+        draw(platform = false) {
             const aspect = canvas.width / canvas.height;
-            const sin = Math.sin(yaw), cos = Math.cos(yaw);
-            const c = Math.cos(elevation), s = Math.sin(elevation);
-            const lens = Math.max(1.54, aspect * 1.91) * scale;
-            const d = 30;
+            const close = platform === true;
+            const guide=subject==="guide"||close, eyes=subject==="eyes";
+            const angle = close ? heading : yaw;
+            const tilt = close ? .11 : elevation;
+            const sin = Math.sin(angle), cos = Math.cos(angle);
+            const c = Math.cos(tilt), s = Math.sin(tilt);
+            const lens = (guide ? Math.min(1.8,aspect*3.1) : eyes ? Math.min(1.22,aspect*2.15) : Math.max(1.54, aspect * 1.91))*scale;
+            const d = guide ? 2 : eyes ? 0 : 30;
+            // Zoom towards the face, keeping cap and eyes inside the frame.
+            const zoom = Math.max(0,1-1/scale);
+            const centerY = guide ? .875 + .85*zoom : eyes ? gy : 4;
+            const shift = eyes ? 1 : guide ? Math.min(1,zoom*1.65) : 0;
+            const centerZ = guide || eyes ? 2.8+eyeZ*shift : -1.7;
+            function camera(u) {
+                gl.uniform3f(u.eye,eyeX*shift+d*c*sin,centerY+d*s,centerZ+d*c*cos);
+                gl.uniform3f(u.back,c*sin,s,c*cos);
+                gl.uniform3f(u.right,cos,0,-sin);
+                gl.uniform3f(u.up,-sin*s,c,-cos*s);
+                gl.uniform2f(u.lens,lens/aspect,lens);
+            }
             gl.viewport(0,0,canvas.width,canvas.height);
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-            gl.uniform3f(uniforms.eye,d*c*sin,4.0+d*s,-1.7+d*c*cos);
-            gl.uniform3f(uniforms.back,c*sin,s,c*cos);
-            gl.uniform3f(uniforms.right,cos,0,-sin);
-            gl.uniform3f(uniforms.up,-sin*s,c,-cos*s);
-            gl.uniform2f(uniforms.lens,lens/aspect,lens);
+            gl.useProgram(program);
+            gl.bindVertexArray(null);
+            gl.bindTexture(gl.TEXTURE_2D,depth);
+            gl.uniform1i(uniforms.conductorPresent,actor ? 1 : 0);
+            camera(uniforms);
             gl.drawArrays(gl.TRIANGLES,0,count);
+            if (actor && !eyes) actor.draw(speech ? (performance.now()-start)/1000:0, speech?.() ?? 0,0,0,heading,camera);
         },
-        dispose() {
+        dispose(releaseContext = true) {
+            actor?.dispose();
             gl.deleteBuffer(buffer);
             gl.deleteTexture(depth);
             gl.deleteProgram(program);
-            gl.getExtension("WEBGL_lose_context")?.loseContext();
+            if (releaseContext) gl.getExtension("WEBGL_lose_context")?.loseContext();
         }
     };
 }

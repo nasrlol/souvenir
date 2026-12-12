@@ -1,10 +1,11 @@
 <HeadContent><link href="css/history.css" rel="stylesheet" /></HeadContent>
 
-<section class="sheet station-history" role="dialog" aria-modal="true" aria-labelledby="views-title" data-place="@Place.Slug" @ref="root">
+<section class="sheet station-history @(expanded ? "expanded" : "")" role="dialog" aria-modal="true" aria-labelledby="views-title" data-place="@Place.Slug"
+         data-initial="@(InitialMode == Mode.Conductor ? "gaston" : null)" @ref="root">
     <header>
         <button class="views-back" aria-label="@T("Back to train","Retour au train")" @onclick="OnClose">‹</button>
-        <div><small>@T("Then and now", "Hier et aujourd’hui") · L87</small><h1 id="views-title">@Place.Name</h1></div>
-        @if (Place.ShutterFile != null)
+        <div><small>@(Views.Comparison != null ? T("Then and now", "Hier et aujourd’hui") : T("Recent views", "Vues récentes")) · L87</small><h1 id="views-title">@Place.Name</h1></div>
+        @if (Views.Platform != null)
         {
             <button class="views-camera" @onclick="OnShutter"><RailIcon Name="camera"/>@T("Camera","Caméra")</button>
         }
@@ -12,7 +13,7 @@
     @if (Views.HasPanorama || Views.HasModel)
     {
         <nav aria-label="@T("View", "Vue")">
-            <button aria-pressed="@(Flat ? "true" : "false")" @onclick="() => Choose(Mode.Street)"><RailIcon Name="compare" />@T("Street", "Dans la rue")</button>
+            <button aria-pressed="@(Flat ? "true" : "false")" @onclick="() => Choose(DefaultPhotos)"><RailIcon Name="compare" />@T("Photos", "Photos")</button>
             @if (Views.HasPanorama)
             {
                 <button aria-pressed="@Pressed(Mode.Panorama)" @onclick="() => Choose(Mode.Panorama)"><RailIcon Name="compass"/>360°</button>
@@ -29,8 +30,8 @@
             {
                 @if (Split)
                 {
-                    <img class="view-old" src="@(mode == Mode.Postcard ? $"puzzles/img/{Place.ShutterFile}" : Earlier.Src)"
-                         alt="@(mode == Mode.Postcard ? Place.ShutterCaption : Description)" draggable="false" />
+                    <img class="view-old" src="@(mode == Mode.Postcard ? Views.Comparison!.Src : Earlier.Src)"
+                         alt="@(mode == Mode.Postcard ? Views.Comparison!.Caption : Description)" draggable="false" />
                 }
                 <div class="view-new"><img src="@Recent.Src" alt="@Description" draggable="false" /></div>
             }
@@ -43,18 +44,27 @@
                 <div class="date-pair"><span>@LeftLabel</span><span>@RightLabel</span></div>
                 <div class="date-handle" aria-hidden="true"><i>‹ ›</i></div>
                 <input class="date-slider" aria-label="@T($"Compare {LeftLabel} and {RightLabel}", $"Comparer {LeftLabel} et {RightLabel}")"
-                       type="range" min="0" max="100" step="1" value="50" />
+                       type="range" min="0" max="100" step="1" value="@(mode == Mode.Postcard ? 66 : 50)" />
             }
             @if (mode == Mode.Model || mode == Mode.Panorama && !Split)
             {
                 <span class="view-badge">@(mode == Mode.Model ? T("3D reconstruction","Reconstitution 3D") : "360° · " + Views.Panoramas[0].Label)</span>
+            }
+            @if (mode == Mode.Model && !failed)
+            {
+                <button class="scene-size" aria-label="@(expanded ? T("Show view options","Afficher les vues") : T("Expand view", "Agrandir la vue"))"
+                        @onclick="() => expanded = !expanded">
+                    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="@(expanded ? "M3 9h6V3 M15 3v6h6 M21 15h-6v6 M9 21v-6H3" : "M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6")" />
+                    </svg>
+                </button>
             }
             <div class="view-wait" role="status">@T("Loading the view…","Chargement de la vue…")</div>
             <div class="view-failed" role="alert">
                 <p>@(mode == Mode.Model ? T("This device couldn’t open the 3D station.", "La vue 3D n’a pas pu s’ouvrir sur cet appareil.") : T("Couldn’t load the photos.", "Les photos n’ont pas pu être chargées."))</p>
                 @if (!Flat && !failed)
                 {
-                    <button @onclick="() => Choose(Mode.Street)">@T("Show photos","Voir les photos")</button>
+                    <button @onclick="() => Choose(DefaultPhotos)">@T("Show photos","Voir les photos")</button>
                 }
                 else
                 {
@@ -64,6 +74,15 @@
         </div>
         @if (!Flat)
         {
+            @if (mode == Mode.Model && !failed)
+            {
+                <ConductorStage OnStop="OnSpeak" />
+                <div class="scene-angles" role="group" aria-label="@T("Camera position", "Point de vue")">
+                    <button data-camera="station" aria-pressed="true">@T("Station","Gare")</button>
+                    <button data-camera="guide" aria-pressed="false">Gaston 3D</button>
+                    <button data-camera="eyes" aria-pressed="false">@T("His view","Son regard")</button>
+                </div>
+            }
             <div class="view-controls">
                 <button data-command="out" aria-label="@T("Zoom out","Réduire")">−</button>
                 <button data-command="in" aria-label="@T("Zoom in","Agrandir")">+</button>
@@ -73,6 +92,14 @@
                 }
                 <button data-command="reset">@T("Reset view", "Recentrer")</button>
             </div>
+            @if (mode == Mode.Model && !failed)
+            {
+                <button class="guide-invite" aria-pressed="@(Speaking ? "true" : "false")" @onclick="OnSpeak">
+                    <img src="gaston/portrait.png" alt="" width="42" height="42" />
+                    @(Speaking ? T("Stop story", "Arrêter le récit") : T("Listen to Gaston", "Écouter Gaston"))
+                    <RailIcon Name="@(Speaking ? "pause" : "play")"/>
+                </button>
+            }
         }
         <div class="views-caption">
             <p id="views-hint">@Hint</p>
@@ -81,16 +108,16 @@
             @if (Flat)
             {
                 <div class="date-options" role="group" aria-label="@T("Choose a comparison","Choisir une comparaison")">
-                    @if (Place.ShutterFile != null)
+                    @if (Views.Comparison != null)
                     {
-                        <button aria-pressed="@Pressed(Mode.Postcard)" @onclick="() => Choose(Mode.Postcard)">@T("Postcard","Carte postale") ↔ 2025</button>
+                        <button aria-pressed="@Pressed(Mode.Postcard)" @onclick="() => Choose(Mode.Postcard)">@RailwayLabel ↔ @((Views.Square ?? Views.Trackside).Label)</button>
                     }
                     @if (Views.Other != null)
                     {
                         <button aria-pressed="@Pressed(Mode.Site)" @onclick="() => Choose(Mode.Site)">@Views.Earlier.Label ↔ @Views.Recent.Label</button>
                     }
                     <button aria-pressed="@Pressed(Mode.Street)" @onclick="() => Choose(Mode.Street)">@((Views.Other ?? Views.Earlier).Label) ↔ @Views.Recent.Label</button>
-                    @if (Place.ShutterFile == null && Views.Approach != null)
+                    @if (Views.Platform == null && Views.Approach != null)
                     {
                         <button aria-pressed="@Pressed(Mode.End)" @onclick="() => Choose(Mode.End)">N42 · 2025</button>
                     }
@@ -107,7 +134,7 @@
                     {
                         <a href="@photo.CreditLink" target="_blank" rel="noopener">@photo.CreditDate · @photo.Author ↗</a>
                     }
-                    <p>@if (mode == Mode.Street && Views.Other != null) { @T("Flat projection · ", "Projection plane · ") }
+                    <p>@if (mode == Mode.Street && Views.Other != null || mode == Mode.Postcard && Views.Square != null) { @T("Flat projection · ", "Projection plane · ") }
                         @(Cropped ? T("Cropped and resized", "Recadrage et redimensionnement") : T("Resized", "Redimensionnement")) · WebP ·
                         <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
                 </div>

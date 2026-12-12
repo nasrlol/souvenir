@@ -11,10 +11,18 @@ static class RouteCheck
     // Match the trail's metre projection independently of the application's float buffers.
     readonly record struct Point(double X, double Y)
     {
+        public static Point FromGps(double lat, double lon) =>
+            new((lon - 3.6745) * 70600, (50.745 - lat) * 111200);
         public double Lat => 50.745 - Y / 111200;
         public double Lon => 3.6745 + X / 70600;
         public double DistanceTo(Point p) => double.Hypot(p.X - X, p.Y - Y);
         public Point Lerp(Point p, double t) => new(X + (p.X - X) * t, Y + (p.Y - Y) * t);
+        public double FractionOn(Point a, Point b)
+        {
+            double dx = b.X - a.X, dy = b.Y - a.Y;
+            if (dx == 0 && dy == 0) return 0;
+            return Math.Clamp(((X - a.X) * dx + (Y - a.Y) * dy) / (dx * dx + dy * dy), 0, 1);
+        }
     }
 
     static void Check(bool success, string reason)
@@ -88,8 +96,7 @@ static class RouteCheck
         var points = new List<Point>();
         foreach (var node in XDocument.Parse(xml).Descendants().Where(n => n.Name.LocalName == "trkpt"))
         {
-            Point p = new(((double)node.Attribute("lon")! - 3.6745) * 70600,
-                          (50.745 - (double)node.Attribute("lat")!) * 111200);
+            Point p = Point.FromGps((double)node.Attribute("lat")!, (double)node.Attribute("lon")!);
             if (points.Count == 0 || p != points[^1]) points.Add(p);
         }
         Check(points.Count > 1, "Missing GPX reference.");
@@ -137,31 +144,67 @@ static class RouteCheck
         using var atlas = JsonDocument.Parse(File.ReadAllBytes(
             Path.Combine(AppContext.BaseDirectory, "pays-des-collines.json")));
         var root = atlas.RootElement;
-        Check(root.GetProperty("towns").GetArrayLength() > 0, "Missing atlas towns.");
-        bool nearStart = false, nearEnd = false;
-        foreach (var key in new[] { "fields", "wood", "urban", "rivers", "roads", "lanes" })
+        // Unlike the paths, town tuples are [name, longitude, latitude, source id].
+        var towns = root.GetProperty("towns");
+        Check(towns.GetArrayLength() > 0, "Missing atlas towns.");
+        foreach (var town in towns.EnumerateArray())
         {
-            var paths = root.GetProperty(key);
-            Check(paths.GetArrayLength() > 0, $"Empty map layer {key}.");
-            int minimum = key is "fields" or "wood" or "urban" ? 6 : 4;
-            foreach (var path in paths.EnumerateArray())
+            Point location = Point.FromGps(town[2].GetDouble(), town[1].GetDouble());
+            Check(track.Any(p => p.DistanceTo(location) < 15000),
+                $"Atlas town {town[0]} is outside the trail region. Check coordinate order and units.");
+        }
+
+        // SPW, Ligne 87, Infos pratiques. Coordinates converted from DMS to decimal degrees.
+        // https://ravel.wallonie.be/home/itineraires/local/ligne-87---ravel-du-pays-des-collines/de-ellezelles-a-lessines.html
+        var start = Point.FromGps(50.7449861, 3.6745028);
+        var end = Point.FromGps(50.7265722, 3.8354778);
+        // The GPX includes a short extra bend at the N42 crossing.
+        AssertNear(track[0].DistanceTo(start), 0, 20, "GPX start at Rue Mont (N519)");
+        AssertNear(track[^1].DistanceTo(end), 0, 20, "GPX end at Chaussée de Grammont (N42)");
+
+        foreach (var key in new[] { "fields", "wood", "urban", "rivers", "lanes" })
+            _ = Segments(root, key).Count();
+        // A junction can be mid-segment in the simplified offline OSM roads.
+        var roads = Segments(root, "roads").ToArray();
+        double startRoad = Nearest(track[0], roads), endRoad = Nearest(track[^1], roads);
+        AssertNear(startRoad, 0, 5, "GPX start to atlas road");
+        AssertNear(endRoad, 0, 5, "GPX end to atlas road");
+        Console.WriteLine($"Passed atlas layers and towns. Endpoint road offsets {startRoad:F2} m and {endRoad:F2} m.");
+
+        using var local = JsonDocument.Parse(File.ReadAllBytes(
+            Path.Combine(AppContext.BaseDirectory, "local-streets.json")));
+        var streets = Segments(local.RootElement, "streets").ToArray();
+        var network = streets.Concat(Segments(local.RootElement, "paths")).ToArray();
+        // Check the independently sourced GPX against the simplified local OSM layer.
+        double worst = track.Max(point => Nearest(point, network));
+        AssertNear(worst, 0, 10, "Largest GPX vertex offset from local streets and paths");
+        foreach (var station in Station.All.Where(s => s.Name is "Flobecq" or "Ogy"))
+            AssertNear(Nearest(Point.FromGps(station.Latitude, station.Longitude), streets), 0, 15,
+                station.Name + " distance to local street");
+        Console.WriteLine($"Passed local street coverage. Maximum GPX vertex offset {worst:F2} m.");
+
+        static double Nearest(Point p, (Point A, Point B)[] segments) =>
+            segments.Min(s => p.DistanceTo(s.A.Lerp(s.B, p.FractionOn(s.A, s.B))));
+    }
+
+    static IEnumerable<(Point A, Point B)> Segments(JsonElement root, string key)
+    {
+        var paths = root.GetProperty(key);
+        Check(paths.GetArrayLength() > 0, $"Empty map layer {key}.");
+        int minimum = key is "fields" or "wood" or "urban" ? 6 : 4;
+        foreach (var path in paths.EnumerateArray())
+        {
+            int count = path.GetArrayLength();
+            Check(count >= minimum && count % 2 == 0, $"Incomplete coordinate pairs in {key}.");
+            Point previous = default;
+            for (int i = 0; i < count; i += 2)
             {
-                int count = path.GetArrayLength();
-                Check(count >= minimum && count % 2 == 0, $"Incomplete coordinate pairs in {key}.");
-                for (int i = 0; i < count; i += 2)
-                {
-                    Point point = new(path[i].GetDouble(), path[i + 1].GetDouble());
-                    Check(double.IsFinite(point.X) && double.IsFinite(point.Y), "Invalid atlas coordinate.");
-                    if (key != "roads") continue;
-                    nearStart |= point.DistanceTo(track[0]) < 500;
-                    nearEnd |= point.DistanceTo(track[^1]) < 500;
-                }
+                Point point = new(path[i].GetDouble(), path[i + 1].GetDouble());
+                Check(double.IsFinite(point.X) && double.IsFinite(point.Y), $"Invalid coordinate in {key}.");
+                if (i > 0) yield return (previous, point);
+                previous = point;
             }
         }
-        // The background uses local metres. GPS degrees or transposed axes would
-        // shrink or shift the road network away from one or both GPX endpoints.
-        Check(nearStart && nearEnd, "Atlas does not cover a route endpoint.");
-        Console.WriteLine("Passed offline atlas shape and endpoint coverage checks.");
     }
 
     static (double along, double error) ReferenceMatch(Point query, Point[] points, double[] distances)
@@ -170,8 +213,7 @@ static class RouteCheck
         for (int i = 1; i < points.Length; i++)
         {
             Point a = points[i - 1], b = points[i];
-            double dx = b.X - a.X, dy = b.Y - a.Y;
-            double t = Math.Clamp(((query.X - a.X) * dx + (query.Y - a.Y) * dy) / (dx * dx + dy * dy), 0, 1);
+            double t = query.FractionOn(a, b);
             Point nearest = a.Lerp(b, t);
             double ex = query.X - nearest.X, ey = query.Y - nearest.Y;
             double squared = ex * ex + ey * ey;

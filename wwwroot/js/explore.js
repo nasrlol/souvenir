@@ -1,5 +1,6 @@
 // A tilted view along the GPX route. Map and trail coordinates are local metres,
 // so the geometry stays in the same frame at every bearing and zoom level.
+import {mapData,loadIcons,stationIcons} from "./atlas.js";
 const names = ["Ellezelles", "Flobecq", "Ogy", "Lessines"];
 const min = Math.min, max = Math.max;
 const clamp = (n, a, b) => min(b,max(a,n));
@@ -32,12 +33,28 @@ function plants(woods) {
     return points;
 }
 
+// A projected feature can cover several thousand pixels even when all of
+// it lies past one edge of the screen. Test its bounds before building paths.
+const polygons = [["fields","#d0df86","#bed57c"],["wood","#50aa79","#66bd81"],["urban","#dec59e","#efdbbb"]];
+const roads = [
+    ["rivers","#41aed2","#abe4ce",8],["paths","#e6efb0",null,1.3],
+    ["streets","#fffae2","#afc394",2.5],["lanes","#f4efc6","#93c58a",4],["roads","#ffefbf","#bbba85",8]
+];
+function bounds(xy) {
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    for(let i=0;i<xy.length;i+=2) {
+        left=min(left,xy[i]); right=max(right,xy[i]);
+        top=min(top,xy[i+1]); bottom=max(bottom,xy[i+1]);
+    }
+    return {xy,x:(left+right)*.5,y:(top+bottom)*.5,rx:(right-left)*.5,ry:(bottom-top)*.5};
+}
 function load() {
-    return atlas ??= fetch(new URL("../trails/pays-des-collines.json",import.meta.url))
-        .then(response => {
-            if (!response.ok) throw Error(response.statusText);
-            return response.json();
-        }).then(data => ({ ...data, trees:plants(data.wood) }))
+    return atlas ??= Promise.all([mapData(),loadIcons()])
+        .then(([data]) => {
+            const result = {trees:plants(data.wood)};
+            for (const [key] of [...polygons,...roads]) result[key]=data[key].map(bounds);
+            return result;
+        })
         .catch(() => { atlas = null; });
 }
 
@@ -92,7 +109,7 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
     const stops=Array.from(stations, d => sample(d));
     const end=track.at(-1)[2];
     let w,h,ratio,zoom=1,orbit=0,at=0,direction=1,layers,disposed=false;
-    let ox,oy,fx,fy,scale,focus,horizon,tilt;
+    let ox,oy,fx,fy,scale,focus,horizon,tilt,near,edgeWidth;
     const targets=[];
     const touches=new Map();
     const events=new AbortController();
@@ -111,7 +128,6 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
     // Clip each segment before perspective division. This preserves polygon
     // fill continuity when an area spans the camera origin.
     function line(xy,polygon) {
-        const near=focus*(tilt/(h+32-horizon)-1);
         let x=0,y=0,z=0,started=false;
         for (let i=0;i<xy.length;i+=2) {
             const nx=xy[i],ny=xy[i+1],nz=depth(nx,ny);
@@ -134,13 +150,24 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
         }
     }
 
+    function features(group,filled) {
+        const ax=Math.abs(fx), ay=Math.abs(fy);
+        c.beginPath();
+        for(const entry of group) {
+            const far=depth(entry.x,entry.y)+ax*entry.rx+ay*entry.ry;
+            if(far<near) continue;
+            const side=Math.abs(right(entry.x,entry.y))-ay*entry.rx-ax*entry.ry;
+            if(side>edgeWidth*(focus+far)) continue;
+            line(entry.xy,filled);
+        }
+    }
+
     function paintLayers() {
         c.fillStyle=gradient(c,horizon,h,"#80c9a2","#a4da8c","#b3de8b");
         c.fillRect(0,0,w,h);
         if (!layers) return;
-        for(const [key,color,edge] of [["fields","#d0df86","#bed57c"],["wood","#50aa79","#66bd81"],["urban","#dec59e","#efdbbb"]]){
-            c.beginPath();
-            for(const xy of layers[key]) line(xy,true);
+        for(const [key,color,edge] of polygons){
+            features(layers[key],true);
             c.fillStyle=color; c.fill("evenodd");
             stroke(c,edge,2);
         }
@@ -150,10 +177,9 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
         for(let y=-10000; y<=10000; y+=250) line([-6000,y,18000,y],false);
         stroke(c,"#f1ffee45",.75);
         // Keep road casings distinct from the white-edged railway.
-        for(const [key,color,edge,width] of [["rivers","#41aed2","#abe4ce",8],["lanes","#f4efc6","#93c58a",4],["roads","#ffefbf","#bbba85",8]]) {
-            c.beginPath();
-            for(const xy of layers[key]) line(xy,false);
-            stroke(c,edge,width+2.5);
+        for(const [key,color,edge,width] of roads) {
+            features(layers[key],false);
+            if (edge) stroke(c,edge,width+2);
             stroke(c,color,width);
         }
         for(let i=0;i<layers.trees.length;i+=2){
@@ -188,7 +214,7 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
         c.save();
         const nearPuck=Math.hypot(x-w/2,y-horizon-tilt)<64;
         const scale=current?1.12:.9;
-        const tx=clamp(nearPuck?w/2+74:x,60,w-60);
+        const tx=clamp(nearPuck?w/2+85:x,60,w-60);
         const ty=clamp(y-(nearPuck?53:28),67+scale*(badge?54:42),h-110);
         if (tx>w-95 && ty<150 && !nearPuck) { c.restore(); return; }
         if(targets.some(t=>Math.abs(t.x-tx)<110&&Math.abs(t.y-ty)<68)) { c.restore(); return; }
@@ -199,15 +225,22 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
         c.beginPath(); c.moveTo(x,y); c.lineTo(tx,ty+18);
         stroke(c,"#fff8df",4); stroke(c,"#d36744",2);
         c.translate(tx,ty); c.scale(scale,scale);
-        c.translate(0,26);
-        c.fillStyle="#99372a"; c.lineWidth=2.1; c.strokeStyle="#fffef0";
-        c.fill(pin); c.stroke(pin);
-        disc(c,0,-24,13,"#cb5934");
-        c.fillStyle="#fffcdf";
-        c.fill(station);
-        c.fillStyle="#b34324"; c.fillRect(-2,-24,4,6);
-        disc(c,0,-27,1.6,"#b34324");
-        c.translate(0,-26);
+        const icon=stationIcons[index];
+        if (icon) {
+            c.fillStyle="#173a383a";
+            c.beginPath(); c.ellipse(0,18,42,10,0,0,tau); c.fill();
+            c.drawImage(icon,-51,-25,102,58);
+        } else {
+            c.translate(0,26);
+            c.fillStyle="#99372a"; c.lineWidth=2.1; c.strokeStyle="#fffef0";
+            c.fill(pin); c.stroke(pin);
+            disc(c,0,-24,13,"#cb5934");
+            c.fillStyle="#fffcdf";
+            c.fill(station);
+            c.fillStyle="#b34324"; c.fillRect(-2,-24,4,6);
+            disc(c,0,-27,1.6,"#b34324");
+            c.translate(0,-26);
+        }
         c.font="700 13px Inter,system-ui"; c.textAlign="center";
         const width=c.measureText(name).width+21;
         c.fillStyle="#163745";c.beginPath();c.roundRect(-width/2,badge?-54:-42,width,badge?35:23,11);c.fill();
@@ -234,6 +267,8 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
         horizon=h*.075; tilt=h*.56;
         scale=h*.00042*zoom;
         focus=tilt/(scale*.78);
+        near=focus*(tilt/(h+32-horizon)-1);
+        edgeWidth=(w*.5+16)/(scale*focus);
 
         c.setTransform(ratio,0,0,ratio,0,0);
         c.lineCap=c.lineJoin="round";
@@ -267,17 +302,23 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
         }
     }
     function resize(){
-        ratio=min(2,window.devicePixelRatio || 1);
         w=canvas.clientWidth;h=canvas.clientHeight;
+        ratio=min(2,window.devicePixelRatio || 1,Math.sqrt(400000/(w*h)));
         canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
         draw();
     }
-    let pinch, start, dragged;
+    let pinch, start, dragged, requested;
+    function requestDraw() {
+        if (!requested) requested=requestAnimationFrame(()=>{
+            requested=0;
+            draw();
+        });
+    }
     function recenter() {
         orbit=0; zoom=1; draw();
     }
     function magnify(ratio) {
-        zoom=clamp(zoom*ratio,.6,3);draw();
+        zoom=clamp(zoom*ratio,.6,3);requestDraw();
     }
     function span() {
         const [a,b]=touches.values();
@@ -304,7 +345,7 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
             // Orbit around the traveller. Never alter the underlying GPS fix.
             dragged=true;
             orbit=start.angle+(start.x-e.clientX)*Math.PI/w;
-            draw();
+            requestDraw();
         }
     },options);
     canvas.addEventListener("pointerup",e=>{
@@ -312,7 +353,7 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
         if (!start || dragged || Math.hypot(e.clientX-start.x,e.clientY-start.y)>10) return;
         const rect=canvas.getBoundingClientRect();
         const x=e.clientX-rect.left,y=e.clientY-rect.top;
-        const target=targets.find(t=>Math.abs(x-t.x)<54 && y>t.y-61 && y<t.y+25);
+        const target=targets.find(t=>Math.abs(x-t.x)<59 && y>t.y-61 && y<t.y+38);
         if(Math.hypot(x-w+27,y-89)<24) recenter();
         else if(target)onSelect(target.index);
         start=null;
@@ -322,6 +363,7 @@ export function createExplore(canvas, track, stations, sample, onSelect) {
     resize();
     return {resize,draw,recenter,dispose(){
         disposed=true;
+        cancelAnimationFrame(requested);
         events.abort();
         canvas.style.touchAction=touchAction;
     }};

@@ -1,0 +1,145 @@
+<section class="trail-puzzle" data-station="@Station.All[game].Slug" aria-label="@T("Postcard games", "Jeux de cartes postales")">
+    <header>
+        <button type="button" aria-label="@T("Previous puzzle", "Jeu précédent")" @onclick="() => Move(-1)">‹</button>
+        <div aria-live="polite">
+            <small>@Station.All[game].Name · @(game + 1) / 4</small>
+            <h2 tabindex="-1" @ref="heading">@Title</h2>
+        </div>
+        <button type="button" aria-label="@T("Next puzzle", "Jeu suivant")" @onclick="() => Move(1)">›</button>
+    </header>
+
+    @if (!solved)
+    {
+        <p class="tp-prompt">@Prompt</p>
+    }
+
+    @switch (game)
+    {
+        case 0:
+            <div class="tp-card" aria-live="polite">
+                @if (uncovered || solved)
+                {
+                    <img src="gallery/ellezelles.jpg" alt="@T("A white building on the right, with a pointed tower and a round opening above the door.",
+                        "À droite, un bâtiment blanc avec un clocher pointu et une ouverture ronde au-dessus de la porte.")" />
+                }
+                else
+                {
+                    <div class="tp-reverse">
+                        <small>Ellezelles · @(step + 1) / 3</small>
+                        <strong>@MemoryQuestion</strong>
+                    </div>
+                }
+            </div>
+            @if (!solved)
+            {
+                <div class="tp-options">
+                    @if (uncovered)
+                    {
+                        <button type="button" class="tp-main" @onclick="Flip">@T("Turn the card over", "Retourner la carte")</button>
+                    }
+                    else
+                    {
+                        <button type="button" @onclick="() => Recall(0)">@MemoryChoice(0)</button>
+                        <button type="button" @onclick="() => Recall(1)">@MemoryChoice(1)</button>
+                    }
+                </div>
+            }
+            break;
+        case 1:
+            <div class="tp-card">
+                <img src="gallery/flobecq.jpg" alt="@T("Rails run from the bottom of the picture towards a point just left of the row of lamps on the right.",
+                    "Les rails partent du bas de l’image et se rejoignent en apparence juste à gauche des réverbères du quai de droite.")" />
+                <svg viewBox="0 0 1280 816" aria-hidden="true">
+                    <path d="@Guide" stroke="white" stroke-width="11" fill="none" />
+                    <path d="@Guide" stroke="currentColor" stroke-width="7" stroke-dasharray="24 11" fill="none" />
+                    <circle cx="@AimX" cy="456" r="36" fill="white" stroke="currentColor" stroke-width="11" />
+                    <circle cx="@AimX" cy="456" r="10" fill="currentColor" />
+                </svg>
+            </div>
+            @if (!solved)
+            {
+                <div class="tp-align">
+                    <input type="range" min="5" max="95" step="1" value="@aim" @oninput="Aim"
+                           aria-label="@T("Position along the horizon", "Position sur l’horizon")" aria-valuetext="@($"{aim} %")" />
+                    <button type="button" class="tp-main" @onclick="CheckAim">@T("Check", "Vérifier")</button>
+                </div>
+            }
+            break;
+        case 2:
+            <div class="tp-card tp-ogy">
+                @if (street)
+                {
+                    <img class="tp-street" src="gallery/ogy.jpg" alt="@T("Street view. The low wing with an Ogy sign stands left of the tall block, behind a fence.",
+                        "Côté rue, derrière la clôture, l’aile basse portant le nom d’Ogy est à gauche du bâtiment haut.")" />
+                }
+                else
+                {
+                    <img src="@Station.All[2].Card" alt="@T("Platform view. Rails and a canopy in front of two joined buildings. The low one on the right carries the name Ogy.",
+                        "Côté quai, les rails et la marquise devant deux bâtiments accolés. Le plus bas, à droite, porte le nom d’Ogy.")" />
+                }
+            </div>
+            <div class="tp-views" role="group" aria-label="@T("Compare postcards", "Comparer les cartes")">
+                <button type="button" aria-pressed="@Pressed(street)" @onclick="() => street = true">@T("Street side", "Côté rue")</button>
+                <button type="button" aria-pressed="@Pressed(!street)" @onclick="() => street = false">@T("Platform side", "Côté quai")</button>
+            </div>
+            @if (!solved)
+            {
+                <div class="tp-options tp-pairs">
+                    @for (int i = 0; i < 4; i++)
+                    {
+                        var index = i;
+                        var found = details.Contains(index);
+                        <button type="button" aria-pressed="@Pressed(found)" @onclick="() => Compare(index)">
+                            @if (found) { <span aria-hidden="true">✓</span> }
+                            @Detail(index)
+                        </button>
+                    }
+                </div>
+            }
+            break;
+        case 3:
+            <div class="tp-card @(enlarged ? "tp-enlarged" : "")">
+                <img src="@Station.All[3].Card" alt="@T("A tree-lined railway crossing captioned Lessines, Baraque Marcel.",
+                    "Un passage à niveau bordé d’arbres avec la légende « Lessines. — Baraque Marcel. ».")" />
+            </div>
+            @if (!solved)
+            {
+                <output class="tp-word">Baraque <strong>@Spelling</strong></output>
+                <div class="tp-letters" role="group" aria-label="@T("Available letters", "Lettres disponibles")">
+                    @foreach (var letter in "LCRAME")
+                    {
+                        <button type="button" disabled="@(Answer.IndexOf(letter) < step)" @onclick="() => Spell(letter)">@letter</button>
+                    }
+                </div>
+            }
+            break;
+    }
+
+    <div class="tp-feedback @(solved ? "tp-solved" : "")" role="status" aria-atomic="true">
+        @if (solved || message.Length != 0)
+        {
+            <p><strong>Gaston</strong> @(solved ? Explanation : message)</p>
+        }
+    </div>
+    <footer>
+        <button type="button" @onclick="Reset">@(solved ? T("Play again", "Rejouer") : T("Start over", "Recommencer"))</button>
+        @if (solved)
+        {
+            <button type="button" class="tp-main" @onclick="() => Move(1)">@T("Another puzzle", "Autre jeu") →</button>
+        }
+        else if (game == 0 && !uncovered)
+        {
+            <button type="button" @onclick="Flip">@T("Peek again", "Revoir la carte")</button>
+        }
+        else if (game == 3)
+        {
+            <button type="button" aria-pressed="@Pressed(enlarged)" @onclick="() => enlarged = !enlarged">
+                @(enlarged ? T("Whole card", "Carte entière") : T("Zoom in", "Agrandir"))
+            </button>
+        }
+        else
+        {
+            <button type="button" @onclick="Hint">@T("Ask Gaston", "Aide de Gaston")</button>
+        }
+    </footer>
+</section>

@@ -1,5 +1,6 @@
 import { backdrop, plantAtlas, surface, landscape, WOOD, TOWN, ROAD, WATER } from "./scenery.js";
 import { createCabLayer } from "./cab.js";
+import { lineside } from "./lineside.js";
 
 // Interleaved metres at an even interval, including both route endpoints.
 export function sampleRoute(sample, length) {
@@ -24,6 +25,7 @@ function hash(n){
 export function driver(canvas,{points,step},stations,invalidate=()=>{}) {
     const ctx=canvas.getContext("2d",{alpha:false});
     const sky=surface(1,1), plants=plantAtlas(), drawCab=createCabLayer(invalidate);
+    const stationAt=lineside(stations,step,eye);
     const last=points.length/2-2;
     let land=new Uint8Array(3*(last+2));
     landscape(points).then(data=>{land=data;invalidate();}).catch(()=>{}); // Still playable if the optional map asset is missing.
@@ -35,7 +37,7 @@ export function driver(canvas,{points,step},stations,invalidate=()=>{}) {
         rails[i]=(points[i-4]+4*points[i-2]+6*points[i]+4*points[i+2]+points[i+4])/16;
     }
 
-    let w,h,ratio,focal,horizon,fog,shade;
+    let w,h,ratio,lens,fog,shade;
     function resize(width,height,pixelRatio){
         if(!width||!height||(w===width && h===height && ratio===pixelRatio)) return;
         w=width; h=height; ratio=pixelRatio;
@@ -44,8 +46,8 @@ export function driver(canvas,{points,step},stations,invalidate=()=>{}) {
         const bg=sky.getContext("2d");
         bg.scale(ratio,ratio);
         backdrop(bg,w,h);
-        horizon=.34*h;
-        focal=Math.min(h*1.14,w*1.38);
+        const horizon=.34*h;
+        lens=Math.min(h*1.14,w*1.38);
         ctx.save(); ctx.scale(ratio,ratio);
         fog=ctx.createLinearGradient(0,horizon*.69,0,horizon+h*.23);
         fog.addColorStop(0,"#ffedc000"); fog.addColorStop(.31,"#fbefc696");
@@ -94,14 +96,28 @@ export function driver(canvas,{points,step},stations,invalidate=()=>{}) {
         let dy=coord(1,at+12*sign)-coord(1,at-8*sign);
         const normal=1/(Math.hypot(dx,dy)||1);
         dx*=normal; dy*=normal;
+        const station=stationAt(distance,sign), approach=station?.approach || 0;
+        const platformStart=station ? station.depth-41 : Infinity;
+        const platformEnd=station ? station.depth+36 : -Infinity;
+        const focal=lens+(Math.min(.79*h,.91*w)-lens)*approach;
+        const horizon=(.34+.09*approach)*h;
+        ctx.save();
+        ctx.scale(1,horizon/(.34*h));
         ctx.drawImage(sky,0,0);
+        ctx.restore();
         ctx.save(); ctx.scale(ratio,ratio);
         const start=Math.floor(at*sign), fraction=at*sign-start;
         let x0=w/2,y0=horizon,k0=0,poleX,poleY,poleK;
         const edge=Math.max(near,Math.floor(eye*focal/(h-horizon)));
+        // Draw the platform before the trees and poles on the near side
+        // of the approach. Once alongside, it becomes the foreground.
+        const platformPass=station ? Math.floor(station.depth-36+fraction) : 0;
         for(let i=far;i>=edge;i--){
+            if(i===platformPass) station.draw(ctx,w,h,focal,horizon);
             const n=(start+i)*sign,z=i-fraction;
-            const r=hash(n), rail=i<=31||n%3===0, post=n%27===0;
+            const r=hash(n), rail=i<=31||n%3===0;
+            const byPlatform=z>platformStart && z<platformEnd;
+            const post=n%27===0 && (!byPlatform || station.side!==sign);
             const region=Math.max(0,Math.min(last,n))*3+1;
             const position=land[region], bridge=position===WATER;
             const trees=n%4===0 || (n%2===0 && (land[region+1]===WOOD||land[region-1]===WOOD));
@@ -109,7 +125,7 @@ export function driver(canvas,{points,step},stations,invalidate=()=>{}) {
             const k=focal/z, base=horizon+eye*k;
             const lateral=(coord(1,n)-y)*dx-(coord(0,n)-x)*dy;
             const bend=Math.max(0,Math.min(1,(z-6)/28));
-            const center=w*.5+Math.min(w*.45,focal*.4)*Math.tanh(3*lateral/(step*z))*bend*bend*(3-2*bend);
+            const center=w*.5+Math.min(w*.45,focal*.4)*Math.tanh(3*lateral/(step*z))*bend*bend*(3-2*bend)*(1-(station?.straight||0));
             if(rail||bridge||position===ROAD) {
                 const mid=(center+x0)/2;
                 const left=land[region-sign]||0, right=land[region+sign]||0;
@@ -129,7 +145,7 @@ export function driver(canvas,{points,step},stations,invalidate=()=>{}) {
                     const a=side*.82;
                     strip(x0,y0-.6,k0,center,base,k,a-.14,a+.073,"#372f29");
                     strip(x0,y0-.6,k0,center,base,k,a-.043,a+.051,"#f1dbb5");
-                    if(i<26) {
+                    if(i<26 && (!byPlatform || station.side!==side)) {
                         const blades=hash(n+side*11);
                         foliage(center+side*k*(2.18+.08*(blades%6)),base,k*(1+blades%5*.25),7,1);
                     }
@@ -138,6 +154,7 @@ export function driver(canvas,{points,step},stations,invalidate=()=>{}) {
             }
             if(trees&&!bridge&&position!==ROAD){
                 for(let side=-1;side<=1;side+=2){
+                    if(byPlatform && station.side===side) continue;
                     const cover=land[region+side*sign], seed=hash(n+side*1341);
                     if(cover===WATER || cover===ROAD || (cover!==WOOD && seed%4===0)) continue;
                     const gap=cover===WOOD?4:cover===TOWN?6:8;
@@ -150,7 +167,7 @@ export function driver(canvas,{points,step},stations,invalidate=()=>{}) {
             }
             if(post){
                 const px=center+sign*k*3.65,py=base-5.7*k;
-                if(poleK) {
+                if(poleK && (station?.side!==sign || z>platformEnd || z+27<platformStart)) {
                     ctx.strokeStyle="#594e41cc"; ctx.lineWidth=Math.max(.6,k*.022);
                     for(let s=-1;s<2;s+=2) {
                         ctx.beginPath();
@@ -163,7 +180,7 @@ export function driver(canvas,{points,step},stations,invalidate=()=>{}) {
             }
         }
         // Continue both telegraph wires past the nearest visible support.
-        if(poleK) {
+        if(poleK && (station?.side!==sign || focal/poleK<platformStart)) {
             ctx.strokeStyle="#594e41cc";ctx.lineWidth=Math.max(.65,poleK*.022);
             for(let s=-1;s<2;s+=2){
                 ctx.beginPath();ctx.moveTo(poleX+s*.6*poleK,poleY);
@@ -171,7 +188,10 @@ export function driver(canvas,{points,step},stations,invalidate=()=>{}) {
                 ctx.stroke();
             }
         }
+        if(station && platformPass<edge) station.draw(ctx,w,h,focal,horizon);
+        ctx.globalAlpha=1-approach;
         ctx.fillStyle=fog; ctx.fillRect(0,0,w,h);
+        ctx.globalAlpha=1;
         ctx.fillStyle=shade; ctx.fillRect(0,0,w,h);
         drawCab(ctx,w,h,ratio,time,moving);
         ctx.restore();

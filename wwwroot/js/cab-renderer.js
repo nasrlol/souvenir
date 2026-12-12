@@ -5,9 +5,12 @@ export function createCab(canvas,sample,length,stations) {
     const route = sampleRoute(sample,length);
     let worker, fallback, size, latest, pending=false, dirty=false;
     const context=canvas.getContext("2d",{alpha:false});
+    function paint() {
+        if (!canvas.hasAttribute("data-painted")) canvas.setAttribute("data-painted","");
+    }
     function invalidate() {
         if(!latest) return;
-        if(fallback) fallback.frame(...latest);
+        if(fallback) { fallback.frame(...latest); paint(); }
         else if(pending) dirty=true;
         else if(worker) send();
     }
@@ -17,7 +20,7 @@ export function createCab(canvas,sample,length,stations) {
         pending=dirty=false;
         fallback=driver(canvas,route,stations,invalidate);
         if(size) fallback.resize(...size);
-        if(latest) fallback.frame(...latest);
+        if(latest) invalidate();
     }
     function send() {
         pending=true;
@@ -30,7 +33,10 @@ export function createCab(canvas,sample,length,stations) {
         worker.onerror=event=>{event.preventDefault();local();};
         worker.onmessage=({data})=>{
             if(data==="refresh"){invalidate();return;}
-            if(data.width===canvas.width && data.height===canvas.height) context.drawImage(data,0,0);
+            if(data.width===canvas.width && data.height===canvas.height) {
+                context.drawImage(data,0,0);
+                paint();
+            }
             data.close();
             pending=false;
             if(dirty) send();
@@ -47,6 +53,7 @@ export function createCab(canvas,sample,length,stations) {
             const ratio=Math.min(1.5,devicePixelRatio,Math.sqrt(330000/(w*h)));
             if(size && w===size[0] && h===size[1] && ratio===size[2]) return;
             size=[w,h,ratio];
+            canvas.removeAttribute("data-painted");
             if(fallback) fallback.resize(...size);
             else {
                 canvas.width=Math.round(w*ratio);

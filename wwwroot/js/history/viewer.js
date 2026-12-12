@@ -1,3 +1,6 @@
+import { stationNarrators } from "./guide.js";
+import { joinStory } from "../voice.js";
+
 // One owner per sheet. Swapping the keyed canvas or leaving the sheet cancels
 // in-flight decodes, observers and the pending animation frame together.
 const owners = new Map();
@@ -15,14 +18,20 @@ export function open(id, root, slug, photos, heading) {
     const frame = root.querySelector(".history-frame");
     const slider = frame.querySelector(".date-slider");
     const canvas = frame.querySelector("canvas");
-    let viewer, animation;
+    let viewer, animation, speaking=false, previous=0;
     root.scrollTop = 0;
     frame.dataset.state = "loading";
 
-    function draw() {
+    function draw(now=0) {
         animation = 0;
         if (signal.aborted || !viewer) return;
-        viewer.draw(slider ? slider.valueAsNumber / 100 : 1);
+        if (speaking && frame.dataset.camera !== "eyes") {
+            invalidate();
+            if (now-previous<40) return;
+            previous=now;
+        }
+        if (frame.classList.contains("model")) viewer.draw();
+        else viewer.draw(slider ? slider.valueAsNumber / 100 : 1);
     }
     function invalidate() {
         if (viewer && !animation && !signal.aborted) animation = requestAnimationFrame(draw);
@@ -59,7 +68,8 @@ export function open(id, root, slug, photos, heading) {
 
     const observer = new ResizeObserver(resize);
     function resize() {
-        const dpr = Math.min(2,window.devicePixelRatio || 1);
+        const area = canvas.clientWidth * canvas.clientHeight;
+        const dpr = Math.min(2,window.devicePixelRatio || 1,Math.sqrt(720000 / Math.max(1,area)));
         const w = Math.round(canvas.clientWidth*dpr), h = Math.round(canvas.clientHeight*dpr);
         if (!w || !h || canvas.width === w && canvas.height === h) return;
         canvas.width = w;
@@ -70,6 +80,7 @@ export function open(id, root, slug, photos, heading) {
         observer.disconnect();
         cancelAnimationFrame(animation);
         viewer?.dispose();
+        stationNarrators.delete(canvas);
     }, {once:true});
 
     async function start() {
@@ -78,7 +89,38 @@ export function open(id, root, slug, photos, heading) {
         if (frame.classList.contains("model")) {
             const {station} = await import("./station.js");
             if (signal.aborted) return;
-            viewer = await station(canvas,slug,signal);
+            viewer = await station(canvas,slug,signal,true);
+            if (signal.aborted) { viewer?.dispose(); return; }
+            const choices=root.querySelectorAll("[data-camera]");
+            function camera(subject) {
+                for (const button of choices) button.setAttribute("aria-pressed",String(button.dataset.camera===subject));
+                viewer.focus(subject);
+                frame.dataset.camera=subject;
+                invalidate();
+            }
+            for(const button of choices) {
+                if (!viewer.hasGuide && button.dataset.camera==="guide") button.hidden=true;
+                button.addEventListener("click",()=>camera(button.dataset.camera),{signal});
+            }
+            if (viewer.hasGuide) {
+                if (root.dataset.initial==="gaston") {
+                    camera("guide");
+                    delete root.dataset.initial;
+                }
+                stationNarrators.set(canvas,level=>{
+                    if (frame.dataset.camera!=="eyes" && frame.dataset.camera!=="guide") camera("guide");
+                    speaking=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    viewer.speak(speaking ? level : null);
+                    invalidate();
+                    return ()=>{
+                        if (signal.aborted) return;
+                        speaking=false;
+                        viewer.speak(null);
+                        invalidate();
+                    };
+                });
+                joinStory(slug,stationNarrators.get(canvas));
+            }
             canvas.addEventListener("webglcontextlost",failed,{signal});
         } else {
             const {panorama} = await import("./panorama.js");

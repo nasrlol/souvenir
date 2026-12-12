@@ -30,7 +30,7 @@ public partial class Home : IAsyncDisposable
 
     private static Station[] Stations => Station.All;
     private Station current => Stations[stop];
-    private int stop;
+    private int stop, questionMetres;
     private string status = "", view = "cab";
     private FamilyBoard? family;
     private IJSObjectReference? map, speech, ui;
@@ -39,7 +39,7 @@ public partial class Home : IAsyncDisposable
     private bool loaded, speaking, tracking, french = true, transcript, sound, ready, newFinale;
     private readonly HashSet<string> fragments = [];
     private HashSet<string> earned = [];
-    private enum Panel { Ride, Lines, Shutter, History, Book, Notes, Films, Puzzle, Bonus, Finale }
+    private enum Panel { Ride, Lines, Shutter, History, Book, Notes, Films, Puzzle, Bonus, Finale, Questions }
     private Panel panel;
     private bool playing => panel is Panel.Puzzle or Panel.Bonus or Panel.Finale;
     private bool hasSheet => panel != Panel.Ride && !playing;
@@ -56,13 +56,14 @@ public partial class Home : IAsyncDisposable
         if (Lang is "en" or "fr") French = Lang == "fr";
         manual = Demo == "1";
         stop = Math.Max(0, Array.FindIndex(Stations, s => s.Slug == StationName));
-        var historical = InitialView is "3d" or "360" or "street";
+        var historical = InitialView is "3d" or "gaston" or "360" or "street";
         boarded = historical || manual || Ride == "1";
         panel = historical ? Panel.History : boarded ? Panel.Ride : Panel.Lines;
         focus = hasSheet ? "sheet" : null;
         historyMode = InitialView switch
         {
             "3d" => StationHistory.Mode.Model,
+            "gaston" => StationHistory.Mode.Conductor,
             "360" => StationHistory.Mode.Panorama,
             _ => StationHistory.Mode.Street
         };
@@ -110,7 +111,7 @@ public partial class Home : IAsyncDisposable
             starting = true;
             try
             {
-                speech = await JS.InvokeAsync<IJSObjectReference>("import", "./js/voice.js");
+                speech ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/voice.js");
                 if (route != null)
                 {
                     map = await JS.InvokeAsync<IJSObjectReference>("import", "./js/journey.js");
@@ -250,6 +251,13 @@ public partial class Home : IAsyncDisposable
     }
     private async Task Speak()
     {
+        try { speech ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/voice.js"); }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine(ex);
+            Voice(false, "Gaston’s voice is unavailable.");
+            return;
+        }
         if (!speaking) await Invoke(map, "audio", false);
         await Invoke(speech, "playVoice", self, speaking ? "" : SpokenText, current.Slug, french);
     }
@@ -292,6 +300,11 @@ public partial class Home : IAsyncDisposable
     private async Task VisitStation(int index)
     {
         if ((uint)index >= Stations.Length || panel != Panel.Ride) return;
+        if (index == stop && atStation && view != "cab" && StationViews.All[current.Slug].HasModel)
+        {
+            await History(StationHistory.Mode.Model);
+            return;
+        }
         if (manual)
         {
             SetStop(index, true);
@@ -317,23 +330,45 @@ public partial class Home : IAsyncDisposable
         await Invoke(ui, "rememberStop", index, Step);
     }
 
-    private async Task Pause()
+    private async Task Pause(bool keepStory = false)
     {
-        speaking = tracking = false;
+        if (!keepStory) speaking = false;
+        tracking = false;
         if (loaded) status = "";
         await Invoke(ui, "rememberFocus");
-        await Invoke(map, "pause");
-        if (!loaded) await Invoke(speech, "stopVoice");
+        await Invoke(map, "pause", keepStory);
+        if (!loaded && !keepStory) await Invoke(speech, "stopVoice");
+    }
+
+    private async Task AskGaston()
+    {
+        if (panel != Panel.Ride || !loaded || map == null) return;
+        await Invoke(ui, "rememberFocus");
+        try { questionMetres = await map.InvokeAsync<int>("stopHere"); }
+        catch (JSException ex) { MapUnavailable(ex); return; }
+        speaking = tracking = false;
+        status = "";
+        panel = Panel.Questions;
+        focus = "sheet";
+    }
+
+    private async Task LeaveQuestions()
+    {
+        if (panel != Panel.Questions) return;
+        Close();
+        await Invoke(map, "audio", sound);
+        await Invoke(map, "continueRide");
     }
     private async Task Show(Panel next)
     {
+        if (panel == Panel.History && speaking) await Speak();
         var pause = !hasSheet;
         if (next == Panel.Films) filmDismissed = true;
         newFinale = next == Panel.Finale && !finished;
         ready = false;
         panel = next;
         focus = playing ? "puzzle" : "sheet";
-        if (pause) await Pause();
+        if (pause) await Pause(speaking && next == Panel.History && historyMode == StationHistory.Mode.Conductor);
     }
     private Task History(StationHistory.Mode mode)
     {
@@ -347,13 +382,20 @@ public partial class Home : IAsyncDisposable
     }
     private void Close()
     {
+        if (panel == Panel.History && speaking)
+        {
+            speaking = false;
+            _ = Invoke(speech, "stopVoice");
+        }
         panel = Panel.Ride;
         ready = false;
         focus = "home";
     }
-    private void KeyDown(KeyboardEventArgs ev)
+    private async Task KeyDown(KeyboardEventArgs ev)
     {
-        if (ev.Key == "Escape" && panel is Panel.Films or Panel.Notes or Panel.Lines or Panel.History) Close();
+        if (ev.Key != "Escape") return;
+        if (panel == Panel.Questions) await LeaveQuestions();
+        else if (panel is Panel.Films or Panel.Notes or Panel.Lines or Panel.History) Close();
     }
     private void Ready()
     {

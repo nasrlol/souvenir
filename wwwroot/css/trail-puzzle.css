@@ -1,0 +1,153 @@
+.trail-puzzle {
+    container-type: inline-size;
+    color: var(--ink);
+    padding-top: 16px;
+    font: 400 15px/1.43 Inter, system-ui, sans-serif;
+}
+.trail-puzzle header {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    gap: 6px;
+    align-items: center;
+    text-align: center;
+}
+.trail-puzzle small {
+    display: block;
+    color: #605c23;
+    font-size: 12px;
+    letter-spacing: .075em;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+.trail-puzzle h2 {
+    margin: 3px 0 0;
+    font-size: clamp(18px, 5.9cqi, 24px);
+    font-weight: 650;
+    line-height: 1.17;
+    letter-spacing: -.025em;
+}
+.trail-puzzle h2:focus { outline: none }
+.trail-puzzle .tp-prompt { margin: 12px 0; text-wrap: pretty }
+.trail-puzzle button {
+    padding: 8px;
+    min-width: 0;
+    min-height: 44px;
+    font: 580 14px/1.3 Inter, system-ui, sans-serif;
+    color: var(--ink);
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: var(--paper);
+    overflow-wrap: anywhere;
+}
+.trail-puzzle header button {
+    border-radius: 50%;
+    background: var(--tint);
+    border: none;
+    color: #605c23;
+    font: 550 30px/1 Inter, system-ui;
+    padding: 0 0 5px;
+}
+.trail-puzzle [aria-pressed=true] {
+    background: #585420;
+    color: white;
+    border-color: transparent;
+}
+.trail-puzzle .tp-main {
+    background: var(--red);
+    border-color: transparent;
+    color: white;
+}
+.tp-card {
+    position: relative;
+    aspect-ratio: 1280 / 816;
+    margin-top: 12px;
+    overflow: hidden;
+    background: #eee8d6;
+    color: var(--red);
+    border-radius: 7px;
+    box-shadow: 0 1px 5px #231f2024;
+}
+.tp-card img, .tp-card svg {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.tp-card svg { pointer-events: none }
+/* Keep the low wing and both roof ridges visible in the portrait and landscape scans. */
+.tp-ogy { aspect-ratio: 1.38 }
+.tp-ogy img { object-position: center 26% }
+.tp-ogy .tp-street { transform: scale(1.7); transform-origin: 91% 61% }
+.tp-card.tp-enlarged img { transform: scale(2.17); transform-origin: 5% 90% }
+.tp-reverse {
+    position: absolute;
+    inset: 7px;
+    padding: 12px;
+    display: grid;
+    place-content: center;
+    gap: 10px;
+    text-align: center;
+    border: 1px dashed var(--olive);
+}
+.tp-reverse strong {
+    font: 700 clamp(20px, 6cqi, 28px)/1.22 Lora, Georgia, serif;
+    color: var(--ink);
+    text-wrap: balance;
+}
+.tp-options, .tp-align, .tp-views, .trail-puzzle footer {
+    display: flex;
+    margin-top: 11px;
+    gap: 8px;
+}
+.tp-options button, .tp-views button, .trail-puzzle footer button { flex: 1 }
+.tp-align input {
+    flex: 1;
+    min-width: 0;
+    margin: 0 6px;
+    accent-color: var(--red);
+    cursor: pointer;
+    min-height: 44px;
+}
+.tp-align button { padding-inline: 16px }
+.tp-views { gap: 0; margin-top: 6px }
+.tp-views button { border-color: transparent; color: #625e21 }
+.tp-pairs { display: grid; grid-template-columns: 1fr 1fr }
+.tp-word {
+    margin: 10px 0;
+    display: block;
+    text-align: center;
+    font: 700 20px/1.4 Lora, Georgia, serif;
+}
+.tp-word strong { color: var(--rust); letter-spacing: .09em }
+.tp-letters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+    gap: 4px;
+}
+.tp-letters button { font-size: 19px }
+.tp-letters button:disabled { border-style: dashed; text-decoration: line-through }
+.tp-feedback p {
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    color: #494718;
+    background: #eeecd3;
+    border-radius: 3px 15px 15px;
+    text-wrap: pretty;
+}
+.tp-feedback strong { display: block; margin-bottom: 3px }
+.tp-solved strong::before { content: "✓ "; }
+.trail-puzzle footer { padding-top: 6px; border-top: 1px dashed var(--border) }
+.trail-puzzle footer button:not(.tp-main) {
+    color: var(--rust);
+    border: none;
+    background: transparent;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.trail-puzzle footer [aria-pressed=true]:not(.tp-main) { color: #605c23 }
+@media (prefers-reduced-motion:no-preference) {
+    .trail-puzzle[data-station=lessines] img { transition: transform .23s ease }
+    .tp-solved p, .tp-reverse { animation: reveal .25s ease-out both }
+}

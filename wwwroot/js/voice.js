@@ -1,7 +1,27 @@
+import { fps, levels } from "./voice-levels.js";
+
 // Each press owns one announcement. A late playback rejection from a previous
 // stop must never start a second voice over the new station's recording.
 let current;
 const unavailable = "Gaston’s voice is unavailable. Select Read story to follow along.";
+
+// Read the playback clock directly so stalls and seeks cannot shift the mouth.
+export function speechLevel() {
+    if (!current || document.hidden) return 0;
+    const { audio, envelope, synth } = current;
+    if (synth) {
+        if (synth.paused || synth.speaking === false) return 0;
+        // The device voice exposes no samples. Use a gentle four-beat cadence.
+        const t = performance.now() - current.started;
+        return (1 - Math.cos(t * .026)) * (.16 + .06 * Math.sin(t * .006));
+    }
+    if (!audio || !envelope || audio.paused || audio.ended || audio.seeking || audio.readyState < 3) return 0;
+    const t = Math.max(0, audio.currentTime * fps - .5);
+    const i = Math.floor(t);
+    if (i + 1 >= envelope.length) return 0;
+    const a = envelope.charCodeAt(i);
+    return (a - 65 + (envelope.charCodeAt(i + 1) - a) * (t - i)) / 25;
+}
 
 function notify(job, playing, error = null) {
     job.ref.invokeMethodAsync("Voice", playing, error).catch(() => {
@@ -28,6 +48,7 @@ export function stopVoice() {
     window.removeEventListener("pagehide", hide);
     releaseAudio(job);
     job.synth?.cancel();
+    job.leave?.();
 }
 
 function finish(job, error = null) {
@@ -60,6 +81,7 @@ function deviceSpeech(job, text, french) {
         line.onend = () => finish(job);
         line.onerror = () => finish(job, unavailable);
         job.synth = synth;
+        job.started = performance.now();
         job.utterance = line;
         synth.speak(line);
     } catch {
@@ -67,18 +89,32 @@ function deviceSpeech(job, text, french) {
     }
 }
 
+// When the platform opens during a story, attach the same playback clock to
+// the station mesh. This also covers tapping Listen while WebGL is loading.
+export function joinStory(slug, narrate) {
+    if (!current || current.slug !== slug) return;
+    current.leave?.();
+    current.leave = narrate(speechLevel);
+}
+
 export function playVoice(ref, text, slug, french = true) {
     stopVoice();
-    const job = { ref };
+    const job = { ref, slug };
     if (!text || document.hidden) return notify(job, false);
     current = job;
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("pagehide", hide);
     notify(job, true);
+    // Load the optional graphics independently so narration can begin immediately.
+    if (slug) import("./conductor.js").then(({ present }) => {
+        if (current === job && !job.leave) job.leave = present(slug, speechLevel);
+    }).catch(() => {});
     const fallback = () => deviceSpeech(job, text, french);
     if (!slug || !window.Audio) return fallback();
     try {
-        const audio = job.audio = new Audio(`voice/${french ? "fr/" : ""}${slug}.mp3`);
+        const key = french ? "fr/" + slug : slug;
+        job.envelope = levels[key];
+        const audio = job.audio = new Audio(`voice/${key}.mp3`);
         audio.onended = () => finish(job);
         audio.onpause = () => audio.error ? fallback() : finish(job);
         audio.onerror = fallback;

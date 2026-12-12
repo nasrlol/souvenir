@@ -56,7 +56,7 @@
                 </figcaption>
             </figure>
             <div class="archive-links">
-                @if (Current.ShutterFile != null)
+                @if (StationViews.All[Current.Slug].Platform != null)
                 {
                     <button class="clip" data-panel="Shutter" disabled="@locating" @onclick="() => Open(Panel.Shutter)"><RailIcon Name="camera"/> @T("Then & now", "Hier et aujourd’hui")</button>
                 }
@@ -130,7 +130,6 @@
     private int selection;
 
     private string Caption => photos[photo] == Current.Card ? Current.Caption
-        : photos[photo] == $"puzzles/img/{Current.ShutterFile}" ? Current.ShutterCaption ?? Current.Name
         : photos[photo] switch
         {
             "trails/ellezelles.jpg" => T("Station platform", "Le quai de la gare"),
@@ -139,6 +138,8 @@
             "gallery/ellezelles.jpg" => "Environs de la Gare",
             "gallery/flobecq.jpg" => "Intérieur de la Gare",
             "gallery/ogy.jpg" => "La Station",
+            "puzzles/img/flobecq-la-gare-facade.jpg" => T("Station façade", "Façade de la gare"),
+            "puzzles/img/ogy-1-vue-du-chemin-de-fer.jpg" => "Vue du chemin de fer",
             _ when photos[photo] == PuzzleAssets.FlobecqHotel.Src => "Hôtel National",
             _ when photos[photo] == PuzzleAssets.FlobecqRue.Src => "Rue de la gare",
             _ => Path.GetFileNameWithoutExtension(photos[photo]).Replace('-', ' ')

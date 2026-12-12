@@ -1,0 +1,198 @@
+@using System.Globalization
+<HeadContent>
+    <link href="css/trail-conversation.css" rel="stylesheet" />
+    <link href="css/trail-puzzle.css" rel="stylesheet" />
+</HeadContent>
+
+<section class="sheet trail-chat" role="dialog" aria-modal="true" aria-labelledby="tc-title" tabindex="-1">
+    <header class="tc-head">
+        <button type="button" class="tc-back" aria-label="@T("Back to train", "Retour au train")" @onclick="OnClose">‹</button>
+        <div>
+            <small>L87 · @Distance(Metres) @T("from Ellezelles", "depuis Ellezelles")</small>
+            <h1 id="tc-title">@T("Ask Gaston", "Demandez à Gaston")</h1>
+        </div>
+    </header>
+    <nav class="tc-modes" aria-label="@T("Activities on board", "À bord")">
+        <button type="button" aria-pressed="@Pressed(Activity.Questions)" @onclick="() => mode = Activity.Questions">
+            <RailIcon Name="compass" />Questions
+        </button>
+        <button type="button" aria-pressed="@Pressed(Activity.Quiz)" @onclick="() => mode = Activity.Quiz">
+            <RailIcon Name="family" />@T("Family quiz", "Quiz famille")
+        </button>
+        <button type="button" aria-pressed="@Pressed(Activity.Puzzle)" @onclick="ShowPuzzle">
+            <RailIcon Name="stamp" />@T("Puzzle", "Jeu")
+        </button>
+    </nav>
+    <div class="tc-body">
+        @if (mode != Activity.Puzzle)
+        {
+            <div class="tc-place" @ref="place" tabindex="-1"
+                 aria-describedby="@(mode == Activity.Quiz ? "tc-quiz" : "tc-prompt")">
+                <RailIcon Name="line" />
+                <strong>@Topic.Place</strong>
+                <span>@Separation(Topic)</span>
+            </div>
+            <article @key="Topic.Question" class="tc-thread">
+                @if (mode == Activity.Questions)
+                {
+                    <h2 id="tc-prompt" class="tc-prompt">@Topic.Question</h2>
+                }
+                <div class="tc-bubble">
+                    <img width="66" height="66" src="gaston/portrait.png" alt="" />
+                    <div class="tc-name"><b>Gaston</b> · @T("Conductor", "Chef de train")</div>
+                    @if (mode == Activity.Questions)
+                    {
+                        <p>@Topic.Answer</p>
+                        @Source
+                    }
+                    else
+                    {
+                        <h2 id="tc-quiz">@Topic.Quiz</h2>
+                    }
+                </div>
+            </article>
+            @if (mode == Activity.Quiz)
+            {
+                <div class="tc-choices" role="group" aria-labelledby="tc-quiz">
+                    @for (int i = 0; i < Topic.Choices.Length; i++)
+                    {
+                        var index = i;
+                        var selected = attempts.Contains(index);
+                        var correct = selected && Topic.Correct == index;
+                        <button type="button" class="@(selected ? (correct ? "tc-right" : "tc-wrong") : null)"
+                                aria-description="@(selected ? (correct ? T("Correct", "Bonne réponse") : T("Incorrect", "Mauvaise réponse")) : null)"
+                                aria-disabled="@(selected || Solved ? "true" : "false")" @onclick="() => Guess(index)">
+                            <span aria-hidden="true">@((char)('A' + index))</span>
+                            @Topic.Choices[index]
+                            @if (selected)
+                            {
+                                <span aria-hidden="true">@(correct ? "✓" : "×")</span>
+                            }
+                        </button>
+                    }
+                </div>
+                <div class="tc-result" role="status" aria-atomic="true">
+                    @if (Solved)
+                    {
+                        <p><strong>@T("That’s it!", "Bien vu !")</strong> @Topic.Explanation</p>
+                    }
+                    else if (attempts.Count == 1)
+                    {
+                        <p>@T("Try another answer.", "Essayez une autre réponse.")</p>
+                    }
+                    else if (attempts.Count > 1)
+                    {
+                        <p>@T("One choice left. Who wants a turn?", "Il reste une possibilité. Qui veut essayer ?")</p>
+                    }
+                </div>
+                @if (Solved)
+                {
+                    <div class="tc-next">
+                        @Source
+                        <button type="button" @onclick="() => Select((current + 1) % topics.Length)">
+                            @T("Next question", "Question suivante") <span aria-hidden="true">→</span>
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <details @key="Topic" class="tc-clue">
+                        <summary>@T("A hint from Gaston", "Un indice de Gaston")</summary>
+                        <p>@Topic.Answer</p>
+                    </details>
+                }
+            }
+            else
+            {
+                <div class="tc-more">
+                    <h2>@T("More questions", "Autres questions")</h2>
+                    @if (current != 0)
+                    {
+                        <button type="button" class="tc-nearest" @onclick="() => Select(0)">
+                            <RailIcon Name="gps"/>@T("What’s near the train?", "Qu’y a-t-il autour du train ?")
+                        </button>
+                    }
+                    @for (int i = 1; i < topics.Length; i++)
+                    {
+                        if (i == current) continue;
+                        var index = i;
+                        var item = topics[index];
+                        <button class="tc-ask" type="button" @onclick="() => Select(index)">
+                            <small>@item.Place · @Separation(item)</small>
+                            @item.Question
+                            <span aria-hidden="true">›</span>
+                        </button>
+                    }
+                </div>
+            }
+        }
+        @if (puzzleOpened)
+        {
+            <div hidden="@(mode != Activity.Puzzle)"><TrailPuzzle Metres="Metres" /></div>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter] public int Metres { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private enum Activity { Questions, Quiz, Puzzle }
+    private Activity mode;
+    private bool puzzleOpened, focusPlace, inFrench;
+    private int current, position = -1;
+    private ElementReference place;
+    private TrailTopic[] topics = [];
+    private readonly HashSet<int> attempts = [];
+    private TrailTopic Topic => topics[current];
+    private bool Solved => attempts.Contains(Topic.Correct);
+    private string Pressed(Activity value) => mode == value ? "true" : "false";
+
+    protected override void OnParametersSet()
+    {
+        if (topics.Length > 0 && position == Metres && inFrench == French) return;
+        (position, inFrench) = (Metres, French);
+        topics = TrailQuestions.All.OrderBy(topic => Math.Abs(topic.Metres - Metres)).ToArray();
+        current = 0;
+        attempts.Clear();
+    }
+
+    private void Select(int index)
+    {
+        current = index;
+        attempts.Clear();
+        focusPlace = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusPlace) return;
+        focusPlace = false;
+        await place.FocusAsync();
+    }
+
+    private void Guess(int index)
+    {
+        if (!Solved) attempts.Add(index);
+    }
+
+    private void ShowPuzzle()
+    {
+        puzzleOpened = true;
+        mode = Activity.Puzzle;
+    }
+
+    private static string Distance(int metres) => metres < 1000 ? $"{metres} m" :
+        (metres / 1000d).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', French ? ',' : '.') + " km";
+
+    private string Separation(TrailTopic topic)
+    {
+        var distance = Math.Abs(topic.Metres - Metres);
+        return distance == 0 ? T("Here on the line", "Ici sur la ligne") :
+            Distance(distance) + T(" from the train", " du train");
+    }
+
+    private RenderFragment Source => @<a class="tc-source" href="@Topic.SourceUrl" target="_blank" rel="noopener noreferrer">
+        @T("View source", "Voir la source")@(Topic.SourceUrl.Contains(".pdf", StringComparison.OrdinalIgnoreCase) ? " (PDF)" : "") ↗
+    </a>;
+}

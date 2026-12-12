@@ -2,8 +2,9 @@
 // on the Flobecq postcard. Local axes point forwards, across the rails and up.
 const tau = Math.PI * 2;
 const width = 112, height = 108, density = 2;
+const longitudinal = .125, radial = .09;
 
-function model() {
+function model(platform = false) {
     const points = [], faces = [];
     let linkage = 0;
     function vertex(x, y, z) {
@@ -12,6 +13,8 @@ function model() {
         return index;
     }
     function packed(colour, light = 1) {
+        // At the platform WebGL lights the surface normals in world space.
+        if (platform) light = 1;
         const shade = n => Math.min(255, Math.round((n & 255) * light));
         return 0xff000000 | shade(colour) << 16 | shade(colour >> 8) << 8 | shade(colour >> 16);
     }
@@ -39,7 +42,7 @@ function model() {
             for (const t of [0,1]) {
                 const radius = t ? r2 : r, delta = t * length;
                 if (axis === 'x') vertex(x+delta,y+radius*a,z+radius*b);
-                if (axis === 'y') vertex(x+radius*a,y+delta,z+radius*b);
+                if (axis === 'y') vertex(x+radius*a*(platform ? radial/longitudinal : 1),y+delta,z+radius*b);
                 if (axis === 'z') vertex(x+radius*a,y+radius*b,z+delta);
             }
         }
@@ -56,27 +59,32 @@ function model() {
     }
     const iron=0x202c32, coal=0x10191d, enamel=0x175c46, gold=0xe6a448;
     const red=0xc23a22, steel=0x778588, cream=0xffe6a3;
-    block(-44,-11,6,88,22,6,coal);
+    block(-44,-6,6,88,12,6,coal);
     block(-45,-15,12,90,30,2,iron);
     block(-45,-15.1,12,90,30.2,.95,red);
 
+    // Two leading axles, two coupled axles and one trailing axle. Positions
+    // match the joint intervals in rail-sound.js at .125 m per model unit.
+    const drivers=[-20.8,.8], driverRadius=platform ? 10 : 7.2;
     for (const side of [-1,1]) {
         block(44*side-1,-15,6,2,30,7,red);
         for (const y of [-10,10]) {
             drum('x',45*side,y,9,side*3,1.6,iron,steel);
             drum('x',48*side,y,9,side*1.6,3.3,steel,iron);
         }
-        for (const x of [-23,-4,15,34]) {
-            const r = x === 34 ? 6 : 8;
-            drum('y',x,side*10,r,side*3,r,iron,steel);
-            drum('y',x,side*13,r,side*.6,r-1,red,red);
-            drum('y',x,side*13.6,r,side*.3,r-2.2,coal,coal);
-            drum('y',x,side*14,r,side*.5,2,gold,gold);
+        // Bring the wheels onto the railheads when scaled up from the map.
+        const axle = platform ? 7 : 10;
+        for (const x of [-39.2,...drivers,20.4,36]) {
+            const r = drivers.includes(x) ? driverRadius : 5;
+            drum('y',x,side*axle,r,side*3,r,iron,steel);
+            drum('y',x,side*(axle+3),r,side*.6,r-1,red,red);
+            drum('y',x,side*(axle+3.6),r,side*.3,r-2.2,coal,coal);
+            drum('y',x,side*(axle+4),r,side*.5,2,gold,gold);
         }
-        // Quartered crank pins and coupling rods on the three driven axles.
+        // Quartered crank pins and coupling rods on the two driven axles.
         linkage = side;
-        block(-23,side*15-.55,7,38,1.1,2,0xdedbc6);
-        for (const x of [-23,-4,15]) drum('y',x,side*15,8,side*1.5,1.8,gold,cream,1.8,8);
+        block(drivers[0],side*(axle+5)-.55,driverRadius-1,drivers[1]-drivers[0],1.1,2,0xdedbc6);
+        for (const x of drivers) drum('y',x,side*(axle+5),driverRadius,side*1.5,1.8,gold,cream,1.8,8);
         linkage = 0;
     }
     // Cab, coal bunker and raised roof vent.
@@ -116,7 +124,51 @@ function model() {
     drum('z',31,0,34,10,4.2,coal,iron,5.2);
     drum('z',31,0,44,2,6.5,gold);
     drum('z',31,0,46,2,5.5,iron,coal);
+    // Reserve small fittings for the eye-level view, beyond marker resolution.
+    if (platform) {
+        drum('x',40,0,32,.6,2.55,iron,iron);
+        drum('x',40.6,0,32,.3,2.13,steel,0xffedb6);
+        drum('x',39.5,0,22,.55,7.75,steel,iron);
+        drum('x',40.1,0,22,1.55,1.3,steel,gold);
+        block(41,-.36,18.3,.5,.72,7.4,steel);
+        block(41,-3.7,21.64,.5,7.4,.72,steel);
+        for (let i=0; i<12; ++i) {
+            const angle=tau*i/12;
+            drum('x',39.5,8.35*Math.cos(angle),22+8.35*Math.sin(angle),.45,.32,iron,steel,.32,6);
+        }
+        block(45,-2,7,1.2,4,4,iron);
+        block(46,-.44,4.2,1.5,.88,5.4,steel);
+        block(46,-.44,4.2,3.8,.88,.84,steel);
+        for (const side of [-1,1]) {
+            drum('x',45,side*10,9,1,2.35,coal,iron);
+            block(45.2,side*6-.23,4.8,1,.46,4.6,iron);
+            block(44.6,side*6-1.6,4.7,3,3.2,.36,steel);
+            for (const x of [25,31,37,43]) drum('z',x,side*13,14,5.4,.24,steel);
+            drum('x',24.7,side*13,19.4,18.6,.24,steel);
+            block(39.8,4.15,21.5+side*3,.6,4.6,1,coal);
+            for (const x of [-30,-19]) drum('z',x,side*14.9,14,11,.2,gold);
+        }
+    }
     return { points: new Float32Array(points), faces: new Uint32Array(faces) };
+}
+
+// Put the map's engine into the station's single static batch. X follows
+// the platform, Y is vertical and Z runs across the rails in this scene.
+export function platformEngine(mesh, direction, track) {
+    const {points, faces} = model(true);
+    const vertices = [];
+    for (let i=0; i<points.length; i+=4) {
+        const link = points[i+3];
+        const x = points[i]*longitudinal + (link > 0 ? 4*radial : 0);
+        const height = points[i+2] + (link < 0 ? 4 : 0);
+        vertices.push([direction*(x-11.84), height*radial-.05, track-direction*points[i+1]*radial]);
+    }
+    const colors = new Map();
+    for (let i=0; i<faces.length; i+=4) {
+        const pixel = faces[i+3];
+        if (!colors.has(pixel)) colors.set(pixel, [(pixel&255)/255, (pixel>>8&255)/255, (pixel>>16&255)/255]);
+        mesh.triangle(vertices[faces[i]], vertices[faces[i+1]], vertices[faces[i+2]], colors.get(pixel), false);
+    }
 }
 
 // Rasterize only the small marker. A depth buffer resolves overlapping rods,

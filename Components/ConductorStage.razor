@@ -1,0 +1,13 @@
+<div class="guide-stage">
+    <div class="guide-scene" aria-hidden="true"></div>
+    @if (CanExplore)
+    {
+        <button class="guide-explore" @onclick="OnExplore"><RailIcon Name="cube" /> Gaston 3D</button>
+    }
+    <button class="guide-close" aria-label="@T("Close Gaston’s story", "Fermer le récit de Gaston")" @onclick="OnStop">×</button>
+</div>
+@code {
+    [Parameter] public EventCallback OnStop { get; set; }
+    [Parameter] public bool CanExplore { get; set; }
+    [Parameter] public EventCallback OnExplore { get; set; }
+}

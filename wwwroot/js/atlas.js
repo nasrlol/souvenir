@@ -1,7 +1,35 @@
 // Modern OSM features from the Geofabrik extracts in Drift (ODbL 1.0).
 // The downloadable local subset includes attribution, source revision and units.
 // Coordinates share the GPX parser's local equirectangular projection in metres.
-let loading, layers;
+let loading, layers, regional;
+export const stationIcons = [];
+let loadingIcons;
+
+// Compact isometric views of the same meshes as the station viewer. Lessines
+// has a trail-end marker because the ride stops north of the railway station.
+export function loadIcons() {
+    return loadingIcons ??= Promise.all(["ellezelles","flobecq","ogy"].map(async (name,i) => {
+        const icon = new Image();
+        icon.src = new URL("../train/"+name+".webp",import.meta.url);
+        try { await icon.decode(); stationIcons[i] = icon; }
+        catch { /* Leave the pin and text available without imagery. */ }
+    }));
+}
+
+async function layerFile(name) {
+    const response = await fetch(new URL("../trails/"+name+".json", import.meta.url));
+    if (!response.ok) throw Error(response.statusText);
+    return response.json();
+}
+
+// Both map projections share one parse of the local metre coordinates.
+export function mapData() {
+    return regional ??= Promise.all([
+        layerFile("pays-des-collines"),
+        layerFile("local-streets").catch(() => ({streets:[],paths:[]}))
+    ]).then(([data,local]) => ({...data, streets:local.streets, paths:local.paths}))
+        .catch(error => { regional = undefined; throw error; });
+}
 
 function path(lines) {
     const p = new Path2D();
@@ -13,12 +41,10 @@ function path(lines) {
 }
 
 export async function preloadAtlas() {
-    return loading ??= fetch(new URL("../trails/pays-des-collines.json", import.meta.url))
-        .then(async response => {
-            if (!response.ok) throw Error(response.statusText);
-            const data = await response.json();
+    return loading ??= Promise.all([mapData(),loadIcons()])
+        .then(([data]) => {
             layers = { towns: data.towns };
-            for (const key of ["fields", "wood", "urban", "rivers", "roads", "lanes"])
+            for (const key of ["fields", "wood", "urban", "rivers", "roads", "lanes", "streets"])
                 layers[key] = path(data[key]);
         })
         .catch(error => {
@@ -112,6 +138,7 @@ export function drawAtlas(c, w, h, track, stations, labels) {
             c.fill(layers[key],"evenodd");
         }
         stroke(c,layers.rivers,"#77acb4",3/scale);
+        stroke(c,layers.streets,"#fff9e6",.8/scale);
         stroke(c,layers.lanes,"#bfaf8e",2.4/scale);
         stroke(c,layers.roads,"#be9767",3.9/scale);
         stroke(c,layers.lanes,"#fffbef",1.5/scale);
@@ -143,6 +170,13 @@ export function drawAtlas(c, w, h, track, stations, labels) {
         c.lineTo(left,top);
         c.stroke();
         circle(c,x,y,10,"#fff9e7");
+        const icon=stationIcons[j];
+        if (icon) {
+            const width=h<400?68:83;
+            const px=left+side*(w<350?5:13);
+            const py=top<145?top+15:top-15-width*17/30;
+            c.drawImage(icon,Math.max(3,Math.min(w-width-3,px-width/2)),py,width,width*17/30);
+        }
     });
     stroke(c,route,"#fffae9",10);
     stroke(c,route,"#231f20",6);

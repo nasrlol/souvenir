@@ -5,9 +5,10 @@
     <link href="css/shutter.css" rel="stylesheet" />
 </HeadContent>
 
-@if (HasPostcard)
+@if (Views is { Platform: { } platform } collection)
 {
     var station = Station.All[Stop];
+    var card = alternate ? collection.Alternate ?? platform : platform;
     <dialog class="shutter" @ref="viewer" aria-labelledby="shutter-name">
         <header>
             <button type="button" aria-label="@T("Close time shutter", "Fermer le volet du temps")" @onclick="Close">
@@ -19,9 +20,9 @@
         <div class="sh-frame">
             <video muted autoplay playsinline disablepictureinpicture aria-label="@T("Present-day view", "Vue actuelle")"></video>
             <div class="sh-past" role="group" aria-label="@T("Move the postcard with the arrow keys", "Déplacez la carte avec les touches fléchées")">
-                <img src="puzzles/img/@station.ShutterFile" alt="@station.ShutterCaption" draggable="false" />
+                <img src="@card.Src" alt="@card.Caption" data-focus="@card.Focus" draggable="false" />
             </div>
-            <div class="sh-tags" hidden><span class="sh-now">@T("Live", "En direct")</span><span class="sh-then">@T("Postcard", "Carte postale")</span></div>
+            <div class="sh-tags" hidden><span class="sh-now">@T("Live", "En direct")</span><span class="sh-then">@T("Railway era", "Au temps du train")</span></div>
             <div class="sh-split" hidden>
                 <input type="range" dir="rtl" min="0" max="100" value="50" aria-label="@T("Reveal postcard", "Révéler la carte postale")" aria-describedby="sh-guide" />
                 <i aria-hidden="true"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4 2 10 8 16 M18 4 24 10 18 16"/></svg></i>
@@ -29,7 +30,17 @@
             <div class="sh-direction" id="sh-direction" hidden></div>
         </div>
         <footer>
-            <p class="sh-caption">@station.ShutterCaption</p>
+            @if (collection.Alternate is { } second)
+            {
+                <div class="sh-cards" role="group" aria-label="@T("Railway postcards", "Cartes ferroviaires")">
+                    <button aria-pressed="@(!alternate ? "true" : "false")" @onclick="() => alternate = false">@platform.Caption</button>
+                    <button aria-pressed="@(alternate ? "true" : "false")" @onclick="() => alternate = true">@second.Caption</button>
+                </div>
+            }
+            else
+            {
+                <p class="sh-caption">@card.Caption</p>
+            }
             <div class="sh-message" role="status" id="sh-guide">@T("Open the camera or choose a photo to compare this postcard with today’s view.", "Ouvrez la caméra ou choisissez une photo pour comparer la carte à la vue actuelle.")</div>
             <div class="sh-align">
                 <label>Zoom <input type="range" min="100" max="350" value="100" step="5" aria-label="@T("Postcard zoom", "Zoom sur la carte postale")" /></label>
@@ -56,7 +67,8 @@
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnHistory { get; set; }
 
-    private bool HasPostcard => Stop >= 0 && Stop < Station.All.Length && Station.All[Stop].ShutterFile != null;
+    private StationViews? Views => (uint)Stop < Station.All.Length ? StationViews.All[Station.All[Stop].Slug] : null;
+    private bool alternate;
     private ElementReference viewer;
     private IJSObjectReference? module;
     private int displayed = -1;
@@ -64,7 +76,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (closed || displayed == Stop || !HasPostcard) return;
+        if (closed || displayed == Stop || Views?.Platform == null) return;
         displayed = Stop;
         try
         {

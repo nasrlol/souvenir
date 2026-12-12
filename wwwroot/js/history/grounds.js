@@ -1,3 +1,5 @@
+import { platformEngine } from "../locomotive.js";
+
 // Interpretive scenery. Only the buildings and platform arrangements are
 // reconstructed from the station sources. Distances here are in local metres.
 export function grounds(model, station) {
@@ -18,6 +20,7 @@ export function grounds(model, station) {
         box(x,-.018,3.91,.99,.065,.37,paving);
     }
     const tracks = station === "ogy" ? [5.8,10] : [5.8,9.85,16.3];
+    platformEngine(model,station === "ogy" ? -1 : 1,tracks[0]);
     for (const z of tracks) {
         box(0,-.33,z,180,.06,3.15,"#82796c");
         for (let i=-105; i<=105; i++) {

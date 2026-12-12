@@ -24,11 +24,15 @@
     <FamilyBoard @ref="family" OnPlayer="RestoreTurn" />
     @switch (panel)
     {
+        case Panel.Questions:
+            <TrailConversation Metres="questionMetres" OnClose="LeaveQuestions" />
+            break;
         case Panel.Shutter:
             <TimeShutter Stop="stop" OnClose="Close" OnHistory="() => History(StationHistory.Mode.Street)" />
             break;
         case Panel.History:
-            <StationHistory Stop="stop" InitialMode="historyMode" OnClose="Close" OnShutter="() => Show(Panel.Shutter)" />
+            <StationHistory Stop="stop" InitialMode="historyMode" OnClose="Close" OnShutter="() => Show(Panel.Shutter)"
+                            Speaking="speaking" OnSpeak="Speak" />
             break;
         case Panel.Book:
             <StampBook Earned="earned.ToArray()" OnClose="Close" />
@@ -72,9 +76,15 @@
                     </button>
                 }
             </div>
+            @if (!manual && !atStation && !tracking)
+            {
+                <button class="stop-here" disabled="@(!loaded)" @onclick="AskGaston">
+                    <span aria-hidden="true"></span>
+                    @T("Stop & ask Gaston", "Pause · Demander à Gaston")
+                </button>
+            }
             @if (view == "cab")
             {
-                <span class="in-motion">@T("Riding to", "Direction") @current.Name</span>
                 <button class="sound" @onclick="ToggleSound" aria-label="@T("Train sounds", "Sons du train")" aria-pressed="@sound.ToString().ToLowerInvariant()" title="@T("Train sounds", "Sons du train")">
                     <RailIcon Name="@(sound ? "volume" : "muted")" />
                 </button>
@@ -87,17 +97,15 @@
                         <button class="model" @onclick="() => History(StationHistory.Mode.Model)"><RailIcon Name="cube" />@T("3D station","Gare 3D")</button>
                     }
                     <button class="compare" @onclick="() => History(StationHistory.Mode.Street)"><RailIcon Name="compare" />@T("Compare","Comparer")</button>
-                    @if (current.ShutterFile != null)
+                    @if (StationViews.All[current.Slug].Platform != null)
                     {
                         <button class="lens" aria-label="@T("Time shutter","Hier et aujourd’hui")" @onclick="() => Show(Panel.Shutter)"><RailIcon Name="camera" /></button>
                     }
                 </div>
             }
-            @if (!loaded)
-            {
-                <div class="backup"><img src="@current.Card" alt="@current.Caption"/></div>
-            }
+            <div class="backup" aria-hidden="@loaded.ToString().ToLowerInvariant()"><img src="@current.Card" alt="@current.Caption"/></div>
         </div>
+        <ConductorStage OnStop="Speak" CanExplore="@StationViews.All[current.Slug].HasModel" OnExplore="() => History(StationHistory.Mode.Conductor)" />
         <div class="arrival" aria-live="polite" aria-atomic="true">
             @if (boarded && atStation && !filmDismissed && StationFilm.ForStop(stop) is { } film)
             {
@@ -120,7 +128,7 @@
         <div class="status" role="status">@status</div>
         @if (manual)
         {
-            <DriverPanel @ref="driver" Stop="stop" AtStation="atStation" OnSpeed="Drive" OnEnd="EndDemo" OnSpeak="Speak" Speaking="speaking" />
+            <DriverPanel @ref="driver" Stop="stop" AtStation="atStation" OnSpeed="Drive" OnEnd="EndDemo" OnSpeak="Speak" OnAsk="AskGaston" Speaking="speaking" />
         }
         else
         {
@@ -141,6 +149,10 @@
                 <div class="narration">
                     <button class="script" aria-expanded="@transcript.ToString().ToLowerInvariant()" @onclick="() => transcript=!transcript">
                         <span>Gaston · @T("Synthetic voice","Voix de synthèse")</span> <b>@(transcript ? T("Hide text","Masquer") : T("Read story","Lire le récit"))</b>
+                    </button>
+                    <button class="ask" disabled="@(!loaded)" @onclick="AskGaston">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18" aria-hidden="true"><path d="M5 4h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 4v-4a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3Z"/><path d="M7 11h2m2 0h2m2 0h2"/></svg>
+                        @T("Ask Gaston", "Mes questions")
                     </button>
                     <button class="lang" aria-label="@T($"Change narration language, currently {(french ? "French" : "English")}", $"Changer la langue du récit, actuellement en {(french ? "français" : "anglais")}")" @onclick="SwitchVoice">@(french ? "FR" : "EN") ⇄</button>
                 </div>

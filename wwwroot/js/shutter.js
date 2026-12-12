@@ -30,15 +30,13 @@ export function open(root, latitude, longitude) {
     });
     let stream, drag, geo, watch, heading, fix, still, noticeTimer, opening = false;
     let x = 0, y = 0, request = 0, gpsSession = 0;
-    // Keep each station's gable visible on the postcard side of a portrait phone.
-    const gable = photo.src.includes("ellezelles-") ? .79 : photo.src.includes("flobecq-") ? .55 : .45;
     const clamp = (n, limit) => Math.max(-limit, Math.min(n, limit));
     function reveal() {
         // The prototype places today's view on the left. The slider value is
         // the exposed postcard percentage, increasing from right to left.
         root.style.setProperty("--split",(100 - range.valueAsNumber) + "%");
         range.setAttribute("aria-valuetext", range.value + t("% postcard", " % de la carte postale"));
-        thenTag.hidden = range.valueAsNumber < (french ? 40 : 31);
+        thenTag.hidden = range.valueAsNumber < (french ? 47 : 36);
         nowTag.hidden = range.valueAsNumber > (french ? 69 : 76);
         if (past.inert !== (range.valueAsNumber === 0)) past.inert = range.valueAsNumber === 0;
     }
@@ -55,7 +53,7 @@ export function open(root, latitude, longitude) {
         const maxX = width * (scale - 1) / 2, maxY = height * (scale - 1) / 2;
         const tabIndex = scale > 1 || dx > .01 || dy > .01 ? 0 : -1;
         if (past.tabIndex !== tabIndex) past.tabIndex = tabIndex;
-        if (x == null) x = width * .24 - (width + dx) * (gable - .5);
+        if (x == null) x = width * .24 - (width + dx) * (Number(photo.dataset.focus) / 100 - .5);
         x = clamp(x, Math.max(0, maxX + dx * scale / 2));
         y = clamp(y, Math.max(0, maxY + dy * scale / 2));
         const tx = clamp(x, maxX), ty = clamp(y, maxY);
@@ -75,7 +73,14 @@ export function open(root, latitude, longitude) {
     on(el(".sh-reset"), "click", reset);
     on(range, "input", reveal);
     on(zoom, "input", align);
-    on(photo, "load", align);
+    // A different postcard needs its own crop. Keep the camera, freeze state
+    // and divider in place so the visitor can line up a second viewpoint.
+    on(photo, "load", () => {
+        zoom.value = 100;
+        x = split.hidden ? 0 : null;
+        y = 0;
+        align();
+    });
     on(past, "keydown", e => {
         const step = e.shiftKey ? 40 : 10;
         switch (e.key) {

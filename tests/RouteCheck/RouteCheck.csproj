@@ -11,5 +11,6 @@
     <Compile Include="../../Services/Language.cs" Link="Language.cs" />
     <None Include="../../wwwroot/trails/trails.gpx" Link="trails.gpx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../wwwroot/trails/pays-des-collines.json" Link="pays-des-collines.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../wwwroot/trails/local-streets.json" Link="local-streets.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

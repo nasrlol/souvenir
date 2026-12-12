@@ -2,12 +2,13 @@ import { drawAtlas, preloadAtlas } from "./atlas.js";
 import { createCab } from "./cab-renderer.js";
 import { createExplore } from "./explore.js";
 import { locomotive } from "./locomotive.js";
-import { startRail, stopRail, updateRail, disposeRail } from "./rail-sound.js";
+import { unlockRail, startRail, stopRail, updateRail, disposeRail } from "./rail-sound.js";
 import { stopVoice } from "./voice.js";
 
 let host, canvas, viewport, observer, track, stations, cab, explore, overview;
 let mode, distance, destination, direction, reverseLine, moving, automatic, sound, frame, watch;
 let width, height, density, atlasRequested, demo;
+let heldRide;
 
 function sample(d) {
     let lo = 0, hi = track.length - 1;
@@ -31,6 +32,7 @@ export function start(ref, bytes, flobecq, ogy, initial = 0, reverse = false) {
     host = ref;
     canvas = document.querySelector("#rail");
     viewport = canvas.closest(".viewport");
+    viewport.addEventListener("click", unlockSound, true);
     if (bytes.byteOffset % 4) bytes = bytes.slice();
     const points = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength/4);
     track = [];
@@ -120,6 +122,11 @@ export function view(next) {
     layout(true);
 }
 
+// Capture the original tap synchronously, including in the native WebView.
+function unlockSound(event) {
+    if (event.target.closest(".sound[aria-pressed=false]")) unlockRail();
+}
+
 export function audio(enabled) {
     if (enabled === sound) return;
     sound = enabled;
@@ -154,7 +161,7 @@ export function manual(enabled, stationIndex, reverse = false) {
     if (demo) driving(performance.now());
 }
 
-function brake(arrived = -1) {
+function brake(arrived = -1, applied = false) {
     cancelAnimationFrame(frame);
     moving = false;
     demo.level = demo.speed = 0;
@@ -164,7 +171,7 @@ function brake(arrived = -1) {
         reverseLine = direction < 0;
         demo.next = arrived + direction;
     }
-    stopRail(arrived >= 0);
+    stopRail(arrived >= 0, applied);
     draw();
     driving(performance.now(), arrived);
 }
@@ -186,7 +193,7 @@ function driveFrame(now) {
         return brake(demo.next);
     }
     distance += direction * step;
-    if (sound) updateRail(0, demo.speed / cruising[3]);
+    if (sound) updateRail(0, demo.speed / cruising[3], limit < cruising[demo.level]);
     draw();
     frame = requestAnimationFrame(driveFrame);
     if (now - demo.reported >= 250) driving(now);
@@ -194,7 +201,7 @@ function driveFrame(now) {
 
 export function drive(level) {
     if (!demo || !Number.isInteger(level) || level < 0 || level > 3 || level === demo.level) return;
-    if (!level || document.hidden) return brake();
+    if (!level || document.hidden) return brake(-1, !document.hidden);
     if (!moving) {
         stopVoice();
         moving = true;
@@ -316,6 +323,7 @@ export function locate(enable) {
 }
 
 export function travel(index, reverse = reverseLine) {
+    heldRide = null;
     demo = null;
     stopWatch();
     stopVoice();
@@ -324,6 +332,38 @@ export function travel(index, reverse = reverseLine) {
     cab.resize();
     const target = stations[index];
     ride(target, Math.min(9400, Math.abs(distance-target)*1.5), true);
+}
+
+// Unlike a sheet that skips the animation, Gaston's questions freeze a ride
+// at the current chainage. Never infer the player's location from the ticket.
+export function stopHere() {
+    if (heldRide) return Math.round(distance);
+    heldRide = { automatic, target: destination, gps: !!watch, platform: watch?.platform };
+    stopWatch();
+    stopVoice();
+    if (demo?.level) brake();
+    else if (moving) {
+        cancelAnimationFrame(frame);
+        stopRail();
+        if (heldRide.gps) distance = destination;
+        moving = automatic = false;
+        viewport.classList.remove("riding");
+        draw();
+    }
+    return Math.round(distance);
+}
+
+export function continueRide() {
+    const saved = heldRide;
+    heldRide = null;
+    if (!saved) return;
+    if (saved.gps) {
+        locate(true);
+        if (watch) watch.platform = saved.platform;
+    } else if (saved.automatic) {
+        ride(saved.target, Math.min(9400, Math.abs(distance-saved.target)*1.5), true);
+    }
+    // In the manual demo only the driver may release the brake.
 }
 
 function stopMotion() {
@@ -343,13 +383,15 @@ function visibility() {
     }
 }
 
-export function pause() {
+export function pause(keepStory = false) {
     stopWatch();
-    stopVoice();
+    if (!keepStory) stopVoice();
     stopMotion();
 }
 
 export function dispose() {
+    heldRide = null;
+    viewport?.removeEventListener("click", unlockSound, true);
     demo = null;
     document.removeEventListener("visibilitychange", visibility);
     stopWatch();
