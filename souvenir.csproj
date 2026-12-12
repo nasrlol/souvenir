@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Mobile/**;Server/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Mobile/**;Server/**;tests/**</DefaultItemExcludes>
     <WasmEnableSIMD>true</WasmEnableSIMD>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
