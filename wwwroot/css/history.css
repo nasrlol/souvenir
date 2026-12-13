@@ -11,7 +11,7 @@
 .station-history h1 {margin:1px 0 0;font-size:28px;line-height:1.15;letter-spacing:-.03em}
 .station-history small {display:block;text-transform:uppercase;letter-spacing:.065em;font-size:11px;color:#625f29;font-weight:650}
 .station-history .views-back {border:1.6px solid currentColor;width:44px;color:var(--rust);font-size:30px;padding-bottom:5px}
-.station-history .views-camera {margin-left:auto;background:var(--tint);color:#545022}
+.station-history .views-camera {margin-left:auto;background:var(--tint);color:#545022;white-space:nowrap}
 .station-history.expanded header {padding:8px 14px}
 .station-history.expanded h1 {font-size:22px}
 .station-history.expanded :is(header small,nav,.views-caption) {display:none}
@@ -41,7 +41,7 @@
 .spatial .history-frame {flex:auto;min-height:265px}
 .history-frame.model {background:linear-gradient(#659ec3 0%,#d1e4dc 30%,#fff0c8 52%,#cfbe93)}
 .history-frame img,.history-frame canvas,.history-frame .view-new {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.history-frame canvas {touch-action:none;cursor:grab}
+.history-frame.model canvas {touch-action:none;cursor:grab}
 .history-frame canvas:active {cursor:grabbing}
 .history-frame canvas:focus-visible {outline-offset:-4px}
 .history-frame .view-old + .view-new {clip-path:inset(0 0 0 var(--split))}
@@ -67,14 +67,12 @@
     padding-bottom:4px;border-radius:50%;color:white;font:600 25px/1 Inter,system-ui;background:#d81a20;
     border:2px solid var(--paper);box-shadow:0 2px 6px #231f2044;white-space:nowrap;
 }
-.panorama .date-handle i {top:auto;bottom:15px;transform:translateX(-50%)}
 .date-slider {
     position:absolute;inset:0 -10px;width:calc(100% + 20px);height:100%;margin:0;
     appearance:none;opacity:0;touch-action:none;cursor:ew-resize;
 }
 .date-slider::-webkit-slider-thumb {appearance:none;width:20px;height:100%}
 .date-slider::-moz-range-thumb {width:20px;height:100%}
-.panorama .date-slider {top:auto;bottom:7px;height:61px}
 .history-frame:has(.date-slider:focus-visible) .date-handle i {outline:3px solid #0955a0;outline-offset:3px}
 .view-controls {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px 10px 0}
 .view-controls button,.date-options button {border:1.5px solid var(--border);color:#575420}
@@ -102,4 +100,66 @@
     .view-controls {gap:5px}
     .view-controls button,.date-options button {padding:0 8px;font-size:12px}
     .views-caption {padding:14px}
+}
+
+/* The capture stays inside the same photo frame and uses the existing
+   comparison divider. Only the local shot is visible on the modern side. */
+.match-actions button[hidden],.match-adjust[hidden] {display:none}
+.photos:not([data-match]) .match-tools {display:none}
+.match-tools {margin:13px 0 18px}
+.photos:is([data-match=aim],[data-match=review]) .match-tools {margin-top:0}
+.match-actions {display:flex;gap:8px;flex-wrap:wrap}
+.match-actions button {flex:1;padding:0 10px;border:1.5px solid var(--border)}
+.match-actions .primary {border:0}
+.match-actions button svg {width:19px}
+.match-status {font-size:15px;line-height:1.4;font-weight:600;text-wrap:pretty}
+.match-status:not(:empty) {padding-bottom:10px}
+[data-match=review] [data-result=close] {color:#35613a}
+[data-match=review] [data-result=different] {color:#923e1a}
+.match-adjust {display:flex;align-items:center;gap:14px;font-size:13px;font-weight:600;margin:-5px 0 6px}
+.match-adjust input {min-width:0;flex:auto;accent-color:#c71920;cursor:pointer;height:44px}
+.match-note {padding-top:10px;color:#625f4e;font-size:12px}
+.match-badge {
+    position:absolute;top:14px;left:15px;background:#231f20ec;color:#fffdf2;
+    border-radius:17px;padding:5px 12px;font-size:13px;font-weight:600;pointer-events:none;
+}
+.match-live {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+[data-match=aim] .history-frame .view-new {clip-path:none;overflow:hidden}
+[data-match=aim] :is(.date-slider,.date-handle,.date-pair,.view-old) {display:none}
+.photos[data-match=aim] .history-frame .view-new img {object-position:center;transform-origin:center;transform:none}
+.photos[data-match=aim].is-demo .history-frame:not(.postcard) .view-new img {transform:scale(1.32)}
+[data-match=aim] .match-shot {opacity:.55;cursor:grab;touch-action:pan-y}
+[data-match=aim] .match-station {opacity:.85;cursor:grab;touch-action:none}
+[data-match=review] .view-new img {display:none}
+.photos.blended .history-frame .view-new {clip-path:none}
+.photos.blended .history-frame:not(.postcard) .view-new {opacity:calc(100% - var(--split))}
+.photos.blended .postcard :is(.view-old,.date-slider,.date-handle,.date-pair) {display:none}
+[data-match=review] .match-station {pointer-events:none}
+.photos.blended .date-handle {background:transparent;box-shadow:none}
+.photos.blended .date-handle i {top:auto;bottom:10px;transform:translateX(-50%)}
+@media(max-width:365px) {
+    .views-camera svg {display:none}
+    .match-actions {gap:5px}
+    .match-actions button {padding:0 6px;font-size:12px}
+    .match-status {font-size:14px}
+}
+@media(max-height:700px) {
+    .photos:is([data-match=aim],[data-match=review]) .views-caption {padding-top:10px}
+    .match-status:not(:empty) {padding-bottom:6px}
+    .match-adjust {margin-block:-3px 4px}
+    .match-note {padding-top:6px}
+}
+@media(min-height:561px) and (max-height:780px) {
+    .photos:is([data-match=aim],[data-match=review]) .history-frame {width:100%;max-height:calc(100dvh - 220px)}
+}
+@media(orientation:landscape) and (max-height:560px) and (min-width:540px) {
+    .station-history:has(.photos:is([data-match=aim],[data-match=review])) {max-width:880px}
+    .photos:is([data-match=aim],[data-match=review]) {
+        display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,40%,355px);align-items:start;
+    }
+    .station-history .photos:is([data-match=aim],[data-match=review]) .history-frame {
+        aspect-ratio:auto;height:calc(100dvh - 16px);position:sticky;top:8px;
+    }
+    .photos:is([data-match=aim],[data-match=review]) .views-caption {padding:10px 12px}
+    .match-actions button {font-size:12px;padding:0 6px}
 }

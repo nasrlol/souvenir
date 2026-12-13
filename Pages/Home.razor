@@ -30,7 +30,7 @@
         case Panel.Shutter:
             <TimeShutter Stop="stop" OnClose="Close" OnHistory="() => History(StationHistory.Mode.Street)" />
             break;
-        case Panel.History:
+        case Panel.History when initialized:
             <StationHistory Stop="stop" InitialMode="historyMode" OnClose="Close" OnShutter="() => Show(Panel.Shutter)"
                             Speaking="speaking" OnSpeak="Speak" />
             break;
@@ -41,7 +41,7 @@
             <StationFilms Stop="stop" OnClose="Close" />
             break;
         case Panel.Notes:
-            <HistoryNotes Stop="stop" OnClose="Close" OnViews="() => History(StationHistory.Mode.Street)" />
+            <HistoryNotes Stop="stop" OnJunction="() => Show(Panel.Bonus)" OnClose="Close" OnViews="() => History(StationHistory.Mode.Street)" />
             break;
         case Panel.Lines:
             <LinePicker Selected="stop" Reverse="reverse" Earned="earned.Count" Route="route" Boarded="boarded"
@@ -57,7 +57,7 @@
             </div>
         }
         <div class="viewport">
-            <TrailMap Selected="stop" OnSelect="VisitStation" Mode="@view" />
+            <TrailMap Locale="@T("en", "fr")" Selected="stop" OnSelect="VisitStation" Mode="@view" />
             <div class="controls">
                 <button aria-pressed="@(view == "cab" ? "true" : "false")" disabled="@(!loaded)" @onclick='() => View("cab")'>
                     <RailIcon Name="map" /> @(view == "cab" ? T("Map","Carte") : T("Cab view","Cabine"))
@@ -151,11 +151,11 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18" aria-hidden="true"><path d="M5 4h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 4v-4a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3Z"/><path d="M7 11h2m2 0h2m2 0h2"/></svg>
                         @T("Ask Gaston", "Mes questions")
                     </button>
-                    <button class="lang" aria-label="@T($"Change narration language, currently {(french ? "French" : "English")}", $"Changer la langue du récit, actuellement en {(french ? "français" : "anglais")}")" @onclick="SwitchVoice">@(french ? "FR" : "EN") ⇄</button>
+                    <button class="lang" aria-label="@T("Switch to French", "Passer en anglais")" @onclick="ChangeLanguage">@T("FR", "EN") ⇄</button>
                 </div>
                 @if (transcript)
                 {
-                    <p lang="@(french ? "fr" : "en")">@SpokenText</p>
+                    <p>@SpokenText</p>
                 }
                 <div class="actions">
                     @if (stop == 2 && fragments.Count == 3)
@@ -166,7 +166,10 @@
                     {
                         <button class="@(Done ? "extra" : "primary")" @onclick="() => Show(Panel.Puzzle)">@(Done ? T("View fragment","Voir le fragment") : T("Play puzzle","Jouer")) →</button>
                     }
-                    <button class="@(stop==3 ? "primary" : "extra")" @onclick="() => Show(Panel.Bonus)">@(earned.Contains(current.BonusId) ? "✓ " : "")@current.BonusTitle</button>
+                    @if (stop != 0)
+                    {
+                        <button class="@(stop==3 ? "primary" : "extra")" @onclick="() => Show(Panel.Bonus)">@(earned.Contains(current.BonusId) ? "✓ " : "")@current.BonusTitle</button>
+                    }
                 </div>
             </article>
             <div class="travel">

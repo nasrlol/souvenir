@@ -1,3 +1,4 @@
+import { setupPhotoMatch } from "./photo-match.js";
 import { stationNarrators } from "./guide.js";
 import { joinStory } from "../voice.js";
 
@@ -9,7 +10,7 @@ export function close(id) {
     owners.delete(id);
 }
 
-export function open(id, root, slug, photos, heading) {
+export function open(id, root, slug) {
     if (!root?.isConnected) return;
     close(id);
     const owner = new AbortController();
@@ -17,7 +18,7 @@ export function open(id, root, slug, photos, heading) {
     owners.set(id,owner);
     const frame = root.querySelector(".history-frame");
     const slider = frame.querySelector(".date-slider");
-    const canvas = frame.querySelector("canvas");
+    const canvas = frame.querySelector(".model > canvas");
     let viewer, animation, speaking=false, previous=0, settlingUntil=0;
     root.scrollTop = 0;
     frame.dataset.state = "loading";
@@ -30,8 +31,7 @@ export function open(id, root, slug, photos, heading) {
             if (now-previous<40) return;
             previous=now;
         }
-        if (frame.classList.contains("model")) viewer.draw();
-        else viewer.draw(slider ? slider.valueAsNumber / 100 : 1);
+        viewer.draw();
     }
     function invalidate() {
         if (viewer && !animation && !signal.aborted) animation = requestAnimationFrame(draw);
@@ -44,7 +44,6 @@ export function open(id, root, slug, photos, heading) {
             earlier.hidden = value < 24;
             recent.hidden = value > 78;
             slider.setAttribute("aria-valuetext", earlier.textContent+" "+value+"%, "+recent.textContent+" "+(100-value)+"%");
-            invalidate();
         }
         slider.addEventListener("input", update, {signal});
         update();
@@ -62,7 +61,11 @@ export function open(id, root, slug, photos, heading) {
         Promise.all(images.map(image => {
             if (image.complete && !image.naturalWidth) image.src = image.src;
             return image.decode();
-        })).then(ready, failed);
+        })).then(() => {
+            if (signal.aborted) return;
+            if (slider) setupPhotoMatch(frame, slider, signal);
+            ready();
+        }).catch(failed);
         return;
     }
 
@@ -86,48 +89,41 @@ export function open(id, root, slug, photos, heading) {
     async function start() {
         resize();
         observer.observe(canvas);
-        if (frame.classList.contains("model")) {
-            const {station} = await import("./station.js");
-            if (signal.aborted) return;
-            viewer = await station(canvas,slug,signal,true);
-            if (signal.aborted) { viewer?.dispose(); return; }
-            const choices=root.querySelectorAll("[data-camera]");
-            function camera(subject) {
-                for (const button of choices) button.setAttribute("aria-pressed",String(button.dataset.camera===subject));
-                viewer.focus(subject);
-                frame.dataset.camera=subject;
-                invalidate();
-            }
-            for(const button of choices) {
-                if (!viewer.hasGuide && button.dataset.camera==="guide") button.hidden=true;
-                button.addEventListener("click",()=>camera(button.dataset.camera),{signal});
-            }
-            if (viewer.hasGuide) {
-                if (root.dataset.initial==="gaston") {
-                    camera("guide");
-                    delete root.dataset.initial;
-                }
-                stationNarrators.set(canvas,readVoice=>{
-                    if (frame.dataset.camera!=="eyes" && frame.dataset.camera!=="guide") camera("guide");
-                    speaking=!matchMedia("(prefers-reduced-motion: reduce)").matches;
-                    settlingUntil=viewer.speak(speaking ? readVoice : null);
-                    invalidate();
-                    return ()=>{
-                        if (signal.aborted) return;
-                        speaking=false;
-                        settlingUntil=viewer.speak(null);
-                        invalidate();
-                    };
-                });
-                joinStory(slug,stationNarrators.get(canvas));
-            }
-            canvas.addEventListener("webglcontextlost",failed,{signal});
-        } else {
-            const {panorama} = await import("./panorama.js");
-            if (signal.aborted) return;
-            viewer = await panorama(canvas,photos,heading,signal,invalidate);
-        }
+        const {station} = await import("./station.js");
+        if (signal.aborted) return;
+        viewer = await station(canvas,slug,signal,true);
         if (signal.aborted) { viewer?.dispose(); return; }
+        const choices=root.querySelectorAll("[data-camera]");
+        function camera(subject) {
+            for (const button of choices) button.setAttribute("aria-pressed",String(button.dataset.camera===subject));
+            viewer.focus(subject);
+            frame.dataset.camera=subject;
+            invalidate();
+        }
+        for(const button of choices) {
+            if (!viewer.hasGuide && button.dataset.camera==="guide") button.hidden=true;
+            button.addEventListener("click",()=>camera(button.dataset.camera),{signal});
+        }
+        if (viewer.hasGuide) {
+            if (root.dataset.initial==="gaston") {
+                camera("guide");
+                delete root.dataset.initial;
+            }
+            stationNarrators.set(canvas,readVoice=>{
+                if (frame.dataset.camera!=="eyes" && frame.dataset.camera!=="guide") camera("guide");
+                speaking=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+                settlingUntil=viewer.speak(speaking ? readVoice : null);
+                invalidate();
+                return ()=>{
+                    if (signal.aborted) return;
+                    speaking=false;
+                    settlingUntil=viewer.speak(null);
+                    invalidate();
+                };
+            });
+            joinStory(slug,stationNarrators.get(canvas));
+        }
+        canvas.addEventListener("webglcontextlost",failed,{signal});
         controls(canvas,root,viewer,invalidate,signal);
         draw();
         ready();
