@@ -1,0 +1,7 @@
+file '01-prairie.mp4'
+file '02-rue-ogy.mp4'
+file '03-ogy.mp4'
+file '04-hotel.mp4'
+file '05-flobecq.mp4'
+file '06-arrivee.mp4'
+file '07-ellezelles.mp4'

@@ -1,0 +1,8 @@
+file '../continu/01-prairie.mp4'
+file '../continu/02-rue-ogy.mp4'
+file '../continu/03-ogy.mp4'
+file '../continu/04-hotel.mp4'
+file '../continu/05-rue-flobecq.mp4'
+file 'flobecq.mp4'
+file '../continu/07-arrivee.mp4'
+file 'ellezelles.mp4'

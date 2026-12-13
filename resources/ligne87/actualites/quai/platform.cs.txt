@@ -1,0 +1,192 @@
+using System;
+using System.IO;
+using System.Numerics;
+using static System.Math;
+using V=System.Numerics.Vector3;
+
+public class Platform {
+ const int W=2448,H=1377;
+ const double PI2=2*PI;
+ static V P(double x,double y,double z)=>new V((float)x,(float)y,(float)z);
+ static V up=P(0,1,0),fw,side,origin;
+ static byte[] film,plate;
+ static float[] depth=new float[W*H];
+ static V world(V a)=>origin+side*a.X+up*a.Y+fw*a.Z;
+ static bool flob;
+ static V project(V a)=>flob?P(1.9125*(1010+1100*a.X/a.Z),1.9125*(421+1100*(1.55-a.Y)/a.Z),a.Z):P(3*(408+805*a.X/a.Z),3*(287+805*(1.55-a.Y)/a.Z),a.Z);
+ static double smooth(double t){t=Clamp(t,0,1);return t*t*(3-2*t);}
+ static void tri(V a,V b,V c,double lum){
+  int l=Max(0,(int)Min(a.X,Min(b.X,c.X))),r=Min(W-1,(int)Max(a.X,Max(b.X,c.X)));
+  int top=Max(0,(int)Min(a.Y,Min(b.Y,c.Y))),bottom=Min(H-1,(int)Max(a.Y,Max(b.Y,c.Y)));
+  b-=a;c-=a;float det=b.X*c.Y-c.X*b.Y;if(Abs(det)<.001)return;
+  byte val=(byte)Clamp(lum,22,222);
+  for(int y=top;y<=bottom;y++)for(int x=l;x<=r;x++){
+   float dx=x+.5f-a.X,dy=y+.5f-a.Y;
+   float u=(dx*c.Y-dy*c.X)/det,v=(dy*b.X-dx*b.Y)/det;
+   if(u<0||v<0||u+v>1)continue;
+   float z=a.Z+u*b.Z+v*c.Z;int k=y*W+x;
+   if(z<depth[k]){depth[k]=z;film[k]=val;}
+  }
+ }
+ static V light=V.Normalize(P(-.65,1,-.38));
+ static void tube(V a,V b,double width,double thick,double col,double[] radii=null,double folds=0){
+  a=world(a);b=world(b);V axis=V.Normalize(b-a);
+  V u=V.Normalize(V.Cross(axis,Abs(V.Dot(axis,fw))>.94?up:fw)),v=V.Cross(axis,u);
+  var profile=radii??new double[]{.23,.84,1,.97,.86,.27};
+  const int N=20;
+  V[] last=new V[N+1],row=new V[N+1];
+  for(int j=0;j<profile.Length;j++){
+   double t=(double)j/(profile.Length-1);
+   V centre=V.Lerp(a,b,(float)t);
+   for(int i=0;i<=N;i++){
+    double q=PI2*i/N;
+    double f=profile[j]*(1+folds*(.53*Sin(7*q+3*t)+.47*Cos(13*q-5*t)));
+    V cur=centre+u*(float)(f*width*Cos(q))+v*(float)(f*thick*Sin(q));
+    row[i]=project(cur);
+    if(i==0||j==0)continue;
+    double slope=(profile[j]-profile[j-1])*width*(profile.Length-1)/V.Distance(a,b);
+    V normal=V.Normalize(u*(float)Cos(q-.155)+v*(float)Sin(q-.155)-axis*(float)slope);
+    double d=V.Dot(light,normal);
+    double lum=col*(.76+.47*d+.07*Sin(5*q+3*t)+folds*Cos(q*7+t*16))+12;
+    tri(last[i-1],row[i],last[i],lum);tri(last[i-1],row[i-1],row[i],lum);
+   }
+   (last,row)=(row,last);
+  }
+ }
+ static void box(V center,V half,double col){
+  V[] p=new V[8];
+  for(int i=0;i<8;i++)p[i]=project(world(center+half*P((i&1)*2-1,(i&2)-1,(i&4)/2-1)));
+  for(int i=1;i<=4;i*=2){
+   int j=i==4?1:i*2,k=j==4?1:j*2;
+   for(int m=0;m<=i;m+=i){
+    double tone=col*(i==2?1.36:i==4?.78:.97);
+    tri(p[m],p[m+j],p[m+j+k],tone);tri(p[m],p[m+k],p[m+j+k],tone);
+   }
+  }
+ }
+ static void shadow(V loc,double width,double opacity){
+  V p=project(world(loc));double r=width*(flob?2103:2415)/p.Z,h=r*Max(.085,1.65/p.Z);
+  for(int y=Max(0,(int)(p.Y-2*h));y<=Min(H-1,p.Y+2*h);y++)
+  for(int x=Max(0,(int)(p.X-2*r));x<=Min(W-1,p.X+2*r);x++){
+   double a=(x-p.X)/r,b=(y-p.Y)/h;
+   film[y*W+x]=(byte)(film[y*W+x]*(1-opacity*Exp(-a*a-b*b)));
+  }
+ }
+ static double[] pants={.76,.97,.95,.94,1,.96,.89,.86,.91};
+ static double[] coat={1,.99,.96,.92,.89,.92,.98,1,1.04,.92,.43};
+ static double[] ball={.04,.62,.86,.97,1,.95,.85,.58,.04};
+ static double[] boot={.42,.84,.93,.95,1,.96,.83,.43};
+ static double minY=1,maxDrift=0,maxReach=0;
+ static V[] prev=new V[4];static int[] lastStep={-99,-99,-99,-99};
+ static void walk(double time,int role,double speed,double period,V start,V dir,double phase){
+  fw=V.Normalize(dir); side=V.Cross(up,fw);
+  origin=start+fw*(float)(time*speed);
+  double cycles=time/period+phase, stride=period*speed;
+  double a=cycles*PI2;
+  double hipY=.951-.019*Cos(2*a-.68),sway=.029*Sin(a-.12);
+  double wool=role==0?(flob?48:66):66;
+  V pelvis=P(sway,hipY,0);
+  shadow(P(.09,0,0),.38,.22);
+  for(int i=0;i<2;i++){
+   double sign=i==0?1:-1;
+   double step=cycles+i*.5, p=step-Floor(step);
+   double t=Clamp((p-.595)/.405,0,1);
+   double pos=stride*(.247-p+smooth(t));
+   double roll=-.19*(1-smooth(p/.09))+.57*smooth((p-.405)/.21)-.76*smooth((p-.648)/.299);
+   double lift=.077*Sin(PI*t)*(1+.44*Cos(PI*t));
+   double pivot=roll>0?.19:-.07;
+   V foot=P(sign*.071,lift,pos+pivot);
+   V toe=P(0,-Sin(roll),Cos(roll)),vert=P(0,Cos(roll),Sin(roll));
+   V shoe(double z,double y)=>foot+toe*(float)(z-pivot)+vert*(float)y;
+   V ankle=shoe(0,.084);
+   int slot=role*2+i;
+   if(p<.595){
+    V planted=world(shoe(pivot,0));
+    V anchor=planted-fw*(float)pivot;
+    if(lastStep[slot]==(int)Floor(step))maxDrift=Max(maxDrift,V.Distance(prev[slot],anchor));
+    prev[slot]=anchor;lastStep[slot]=(int)Floor(step);
+   }
+   minY=Min(minY,Min(shoe(-.07,0).Y,shoe(.19,0).Y));
+   shadow(shoe(.064,0),.155,.26*Exp(-18*lift));
+   shadow(shoe(.15,0),.082,.43*Exp(-32*shoe(.15,0).Y));
+   shadow(shoe(-.03,0),.076,.38*Exp(-32*shoe(-.03,0).Y));
+   tube(shoe(-.07,.022),shoe(.19,.022),.052,.021,25,boot);
+   tube(shoe(-.068,.064),shoe(.178,.038),.051,.047,35,boot);
+   tube(shoe(0,.028),ankle+up*.07f,.051,.056,32);
+   V hip=pelvis+P(.091*sign,0,.033*sign*Cos(a));
+   V d=ankle-hip;
+   maxReach=Max(maxReach,d.Length());
+   V bend=V.Normalize(P(0,0,1)-d*(d.Z/d.LengthSquared()));
+   V knee=(hip+ankle)*.5f+bend*(float)Sqrt(Max(.0005,.452*.452-d.LengthSquared()/4));
+   tube(hip+up*.035f,knee-up*.055f,.089,.092,wool*.86,pants,.087);
+   tube(knee+up*.062f,ankle-up*.012f,.072,.077,wool*.89,pants,.097);
+   tube(ankle+up*.037f,ankle-up*.012f,.071,.074,wool*.69,pants,.05);
+  }
+
+  V shoulders=pelvis+P(-.017*Sin(a),.455,.066+.01*Sin(a+.7));
+  tube(pelvis-up*(role==0?.135f:.052f),shoulders+up*.058f,.192,.13,wool,coat,.032);
+  if(role==0){
+   tube(pelvis+P(0,-.117,-.136),shoulders+P(0,.026,-.074),.003,.004,34);
+   tube(shoulders+P(-.072,.043,-.056),shoulders+P(.072,.043,-.056),.022,.023,42);
+  }
+  tube(shoulders,shoulders+up*.113f,.075,.069,111);
+  tube(shoulders+up*.037f,shoulders+up*.075f,.096,.088,166);
+  V head=shoulders+P(.005*Cos(a),.195,.044+.009*Sin(2*a));
+  tube(head-up*.134f,head+up*.114f,.091,.111,122,ball);
+  tube(head+P(0,-.116,.038),head+P(0,-.031,.057),.072,.061,109,ball);
+  tube(head+P(0,0,.101),head+P(0,-.044,.125),.016,.016,139);
+  tube(head+P(0,-.086,-.043),head+P(0,.082,-.022),.093,.085,35,ball);
+  for(int m=-1;m<=1;m+=2){
+   tube(head+P(.09*m,-.047,0),head+P(.089*m,.013,0),.017,.023,107,ball);
+   tube(head+P(.018*m,.004,.103),head+P(.059*m,0,.087),.008,.009,41);
+   tube(head+P(0,-.064,.108),head+P(.04*m,-.074,.095),.01,.012,44);
+  }
+  V hat=head+up*.044f;
+  double[] cap={.1,.94,1,.99,.97,.94,.13};
+  tube(hat+P(0,-.012,.045),hat+P(0,.006,.045),.113,.13,32,cap);
+  tube(hat,hat+up*.099f,role==0?.122:.119,.137,role==0?77:43,role==0?ball:cap,.04);
+  tube(hat,hat+up*.025f,.111,.123,32,cap);
+  for(int j=-1;j<=1;j+=2){
+   bool carrying=role==0 && j==(flob?-1:1);
+   double swing=-j*Cos(a-.15)*(carrying?.056:.19)*(1+.09*Sin(time*3));
+   V shoulder=shoulders+P(j*.173,-j*.012*Sin(a+.55),-.038*j*Cos(a));
+   V elbow=shoulder+P(j*.047,-.282+swing*swing*.38,swing*.53-.049);
+   V hand=shoulder+P(j*(carrying?.103:.049),-.561+swing*swing*1.1,.035+swing);
+   tube(shoulder+up*.032f,elbow-up*.043f,.074,.073,role==1?130:wool*1.08,pants,.09);
+   tube(elbow+up*.053f,hand+up*.05f,.06,.062,role==1?128:wool,pants,.08);
+   tube(hand+up*.074f,hand+up*.042f,.05,.05,159);
+   if(carrying){
+    V center=hand-up*.19f;
+    box(center,P(.099,.136,.225),flob?76:87);
+    for(int s=-1;s<=1;s+=2){
+     box(center+P(0,0,s*.14),P(.102,.14,.012),37);
+     box(center+P(0,.16,s*.054),P(.011,.029,.01),35);
+     box(center+P(s*.101,.074,0),P(.003,.005,.224),45);
+    }
+    box(hand,P(.013,.012,.06),39);
+   }
+   tube(hand+up*.063f,hand-up*.043f,.032,.048,117,ball);
+  }
+ }
+ public static void Render(string path,bool isFlob){
+  flob=isFlob;maxDrift=0;maxReach=0;minY=1;
+  plate=File.ReadAllBytes("plate.gray");
+  if(plate.Length!=W*H)throw new Exception("Image size");
+  film=new byte[W*H];
+  using(var output=File.Create(path)){
+   for(int n=0;n<(flob?111:144);n++){
+    Array.Copy(plate,film,film.Length);Array.Fill(depth,float.MaxValue);
+    double time=n/24d;
+    if(flob){
+     walk(time,0,1.32,1.02,P(1.57,0,11.06),P(-.055,0,1),.59);
+     walk(time,1,1.28,1.06,P(-9.15,0,18.7),P(.25,0,.968),.37);
+    }else{
+    walk(time,0,1.21,1.08,P(-2.01,0,8.44),P(-.135,0,1),.23);
+    walk(time,1,1.33,1.01,P(9.42,0,18.05),P(-.62,0,.785),.02);
+    }
+    output.Write(film);
+   }
+  }
+  Console.WriteLine($"Worst planted-foot drift {maxDrift*1000:F4} mm, lowest sole {minY*1000:F4} mm, maximum leg reach {maxReach:F4} m");
+ }
+}
