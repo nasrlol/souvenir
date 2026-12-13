@@ -160,7 +160,7 @@ async function addStationModule(lib) {
         stationsApi = mod.addStations(map, stops, { maplibregl: lib, route: routeFeature, onSelect, ...state() });
         if (mod.addTrainMarker) {
             const [lng, lat] = at(distance);
-            train = mod.addTrainMarker(map, { lng, lat, bearing: heading, maplibregl: lib });
+            train = mod.addTrainMarker(map, { route: routeFeature, lng, lat, bearing: heading, snapMeters: 30, maplibregl: lib });
             ownTrain?.remove();
             ownTrain = null;
         }

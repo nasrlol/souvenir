@@ -407,64 +407,145 @@ export function addStations(map, stops, opts = {}) {
   };
 }
 
-// ---------- train / player marker ----------
-const LOCO_SVG = `<svg viewBox="0 0 26 20" width="24" height="19" aria-hidden="true">
-<rect x="2" y="15" width="22" height="2" rx="1" fill="#E42127"/>
-<rect x="4" y="7" width="12" height="8" rx="2" fill="#fffdf2"/>
-<rect x="15" y="3" width="8" height="12" rx="1.5" fill="#fffdf2"/>
-<rect x="17" y="5" width="4" height="4" rx=".8" fill="#1f2d3d"/>
-<rect x="6" y="2" width="3.5" height="6" fill="#fffdf2"/><rect x="5.2" y="1" width="5" height="2" rx="1" fill="#fffdf2"/>
-<circle cx="7" cy="17.5" r="2.4" fill="#fffdf2" stroke="#1f2d3d" stroke-width="1"/><circle cx="13" cy="17.5" r="2.4" fill="#fffdf2" stroke="#1f2d3d" stroke-width="1"/><circle cx="20" cy="17.5" r="2.4" fill="#fffdf2" stroke="#1f2d3d" stroke-width="1"/>
+// ---------- train / player marker: little loco with Gaston leaning out of the cab ----------
+// Side view, faces right in the art; flipped and tilted to follow the track direction on screen.
+const LOCO_ART = `<svg viewBox="0 0 76 50" width="68" height="45" aria-hidden="true">
+<ellipse cx="38" cy="47" rx="31" ry="3" fill="rgba(0,0,0,.22)"/>
+<g class="lds-loco__steam"><circle cx="54" cy="6" r="3.2" fill="#fff"/><circle cx="58" cy="2.5" r="2.4" fill="#fff"/></g>
+<rect x="5" y="36" width="64" height="4" rx="1.5" fill="#2a2a2a"/>
+<rect x="67" y="30" width="5" height="7" rx="1" fill="#E42127"/>
+<rect x="68" y="31" width="5" height="2" fill="#c9a24a"/><rect x="68" y="35" width="5" height="2" fill="#c9a24a"/>
+<rect x="24" y="17" width="40" height="17" rx="7" fill="#2f6b4f"/>
+<rect x="24" y="17" width="40" height="5" rx="2.5" fill="#4b8c6a"/>
+<rect x="34" y="16.5" width="2" height="17.5" fill="#c9a24a"/><rect x="48" y="16.5" width="2" height="17.5" fill="#c9a24a"/>
+<rect x="60" y="16" width="6" height="19" rx="2" fill="#1f2a2a"/>
+<rect x="51" y="7" width="6" height="11" fill="#1f2a2a"/><rect x="49.5" y="5" width="9" height="3" rx="1" fill="#c9a24a"/>
+<path d="M39 17 q4 -7 8 0 z" fill="#c9a24a"/>
+<rect x="6" y="8" width="20" height="28" rx="1.5" fill="#25573f"/>
+<rect x="4" y="5" width="24" height="4" rx="1.5" fill="#1b2a22"/>
+<rect x="9" y="12" width="13" height="11" rx="1.5" fill="#fffdf2"/>
+<rect x="6" y="25" width="20" height="1.6" fill="#c9a24a"/>
+<g class="lds-loco__gaston">
+  <path d="M15 24 q3 -6 9 -5 l2 6 z" fill="#5d6470"/>
+  <circle cx="21" cy="15.5" r="5" fill="#f1c9a5"/>
+  <path d="M17 13.5 q-1 4 1 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M21.5 18.2 q2.2 -1.2 4.6 .4 q-2.3 1.2 -4.6 -.4z" fill="#fff"/>
+  <circle cx="23.3" cy="14.8" r=".9" fill="#2b2b2b"/>
+  <path d="M15.2 12.2 h11.6 l-.6 -4.6 q-5.2 -2.2 -10.4 0 z" fill="#5d6470"/>
+  <rect x="15.4" y="10.3" width="11.2" height="2" fill="#E42127"/>
+  <path d="M25.5 12.2 q3.2 0 4.4 1.3 h-4.8z" fill="#1d1d1d"/>
+  <circle cx="21" cy="8.6" r="1" fill="#c9a24a"/>
+</g>
+<g fill="#1d1d1d" stroke="#c9a24a" stroke-width="1.3">
+<circle cx="15" cy="39" r="5.5"/><circle cx="36" cy="38.5" r="6.5"/><circle cx="52" cy="38.5" r="6.5"/><circle cx="64" cy="40.5" r="3.8"/></g>
+<rect x="34" y="37" width="20" height="2.4" rx="1.2" fill="#c9c9c9"/>
+<g fill="#c9a24a"><circle cx="15" cy="39" r="1.3"/><circle cx="36" cy="38.5" r="1.5"/><circle cx="52" cy="38.5" r="1.5"/></g>
 </svg>`;
+
+const TRAIN_CSS = `
+.lds-loco{position:absolute;left:0;top:0;width:0;height:0;transition:opacity .4s}
+.lds-loco__turn{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .5s ease}
+.lds-loco__art{position:absolute;left:-34px;top:-41px;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff)}
+.lds-loco__steam circle{animation:lds-steam 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.lds-loco__steam circle:nth-child(2){animation-delay:.8s}
+.lds-train--off .lds-loco{opacity:.5}
+.lds-train--off .lds-train__dot{display:block}
+.lds-train__dot{display:none;position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#1f2d3d;border:2px solid #fff;box-sizing:border-box}
+@keyframes lds-steam{0%{transform:translate(0,0) scale(.6);opacity:.9}100%{transform:translate(-6px,-8px) scale(1.8);opacity:0}}
+`;
+
+export function nearestOnRoute(coords, p) {
+  const kx = Math.cos(rad(p.lat)) * R * Math.PI / 180, ky = R * Math.PI / 180;
+  let best = { d: Infinity };
+  let acc = 0;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const ax = coords[i][0] * kx, ay = coords[i][1] * ky, bx = coords[i + 1][0] * kx, by = coords[i + 1][1] * ky;
+    const px = p.lng * kx, py = p.lat * ky, dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy, len = Math.sqrt(len2);
+    let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0; t = Math.max(0, Math.min(1, t));
+    const qx = ax + t * dx, qy = ay + t * dy, d = Math.hypot(px - qx, py - qy);
+    if (d < best.d) best = { d, along: acc + t * len, lng: qx / kx, lat: qy / ky, bearing: (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360 };
+    acc += len;
+  }
+  return best;
+}
 
 export function addTrainMarker(map, opts = {}) {
   injectCss();
+  if (!document.getElementById('lds-train-css')) { const st = document.createElement('style'); st.id = 'lds-train-css'; st.textContent = TRAIN_CSS; document.head.appendChild(st); }
   const ml = opts.maplibregl || (typeof window !== 'undefined' && window.maplibregl);
   if (!ml) throw new Error('addTrainMarker: maplibregl not found, pass { maplibregl }');
+  const coords = routeCoords(opts.route);
+  const snapM = opts.snapMeters ?? 30;
   const el = document.createElement('div');
   el.className = 'lds-train';
-  el.innerHTML = `<div class="lds-train__acc"></div><div class="lds-train__pulse"></div>
-    <div class="lds-train__cone"><svg width="24" height="30" viewBox="0 0 24 30"><path d="M12 0 L22 22 Q12 16 2 22 Z" fill="#E42127" stroke="#fffdf2" stroke-width="2" stroke-linejoin="round"/></svg></div>
-    <div class="lds-train__dot">${LOCO_SVG}</div>`;
-  const acc = el.querySelector('.lds-train__acc'), cone = el.querySelector('.lds-train__cone');
-  let pos = { lng: opts.lng ?? 0, lat: opts.lat ?? 0 }, bearing = opts.bearing ?? null, accuracy = opts.accuracy ?? 0, anim = 0;
-  const marker = new ml.Marker({ element: el, anchor: 'center', pitchAlignment: 'map', rotationAlignment: 'viewport' })
+  el.innerHTML = `<div class="lds-train__acc"></div><div class="lds-train__dot"></div>
+    <div class="lds-loco"><div class="lds-loco__turn"><div class="lds-loco__art">${LOCO_ART}</div></div></div>`;
+  el.setAttribute('aria-label', 'Votre position');
+  const acc = el.querySelector('.lds-train__acc'), turn = el.querySelector('.lds-loco__turn');
+  let pos = { lng: opts.lng ?? 0, lat: opts.lat ?? 0 }, bearing = opts.bearing ?? 90, accuracy = opts.accuracy ?? 0, anim = 0, lastAlong = null, dir = 1;
+  const marker = new ml.Marker({ element: el, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport' })
     .setLngLat([pos.lng, pos.lat]).addTo(map);
   marker.getElement().style.zIndex = '5000';
 
-  function drawCone() {
-    cone.style.display = bearing == null ? 'none' : '';
-    if (bearing != null) cone.style.transform = `rotate(${bearing - map.getBearing()}deg)`;
+  // point the sprite along the travel direction as seen on screen (works pitched and top-down)
+  function drawHeading() {
+    const p = map.project([pos.lng, pos.lat]);
+    const b = rad(bearing), step = 0.0003;
+    const q = map.project([pos.lng + Math.sin(b) * step / Math.cos(rad(pos.lat)), pos.lat + Math.cos(b) * step]);
+    let dx = q.x - p.x, dy = q.y - p.y;
+    if (!dx && !dy) return;
+    const flip = dx < 0;
+    let ang = Math.atan2(dy, flip ? -dx : dx) * 180 / Math.PI;
+    ang = Math.max(-35, Math.min(35, flip ? -ang : ang));
+    turn.style.transform = `scaleX(${flip ? -1 : 1}) rotate(${flip ? -ang : ang}deg)`;
   }
   function drawAcc() {
-    const mpp = 40075016.686 * Math.cos(rad(pos.lat)) / Math.pow(2, map.getZoom() + 9); // metres per css px (512 tiles)
-    const d = accuracy > 0 ? Math.min(400, Math.max(0, 2 * accuracy / mpp)) : 0;
+    const mpp = 40075016.686 * Math.cos(rad(pos.lat)) / Math.pow(2, map.getZoom() + 9);
+    const d = accuracy > 0 ? Math.min(400, 2 * accuracy / mpp) : 0;
     acc.style.width = acc.style.height = d + 'px';
-    acc.style.display = d > 44 ? '' : 'none';
+    acc.style.display = d > 60 ? '' : 'none';
   }
-  map.on('rotate', drawCone);
-  map.on('zoom', drawAcc);
-  drawCone(); drawAcc();
+  const redraw = () => { drawHeading(); drawAcc(); };
+  map.on('rotate', drawHeading); map.on('pitch', drawHeading); map.on('zoom', drawAcc);
 
-  return {
-    setPosition(p, b, { animate = true, duration = 700 } = {}) {
-      if (b != null) bearing = b;
-      const from = { ...pos }, to = { lng: p.lng, lat: p.lat };
+  function resolve(gps, b) {
+    // snap to the line within snapMeters; else keep the real GPS spot (faded) so the map never lies
+    if (coords) {
+      const n = nearestOnRoute(coords, gps);
+      if (n.d <= snapM) {
+        if (lastAlong != null && Math.abs(n.along - lastAlong) > 2) dir = n.along > lastAlong ? 1 : -1;
+        else if (b != null) { const diff = Math.abs(((b - n.bearing + 540) % 360) - 180); dir = diff < 90 ? 1 : -1; }
+        lastAlong = n.along;
+        return { lng: n.lng, lat: n.lat, bearing: dir > 0 ? n.bearing : (n.bearing + 180) % 360, snapped: true, offTrack: n.d, along: n.along };
+      }
+      return { lng: gps.lng, lat: gps.lat, bearing: b ?? bearing, snapped: false, offTrack: n.d, along: n.along };
+    }
+    return { lng: gps.lng, lat: gps.lat, bearing: b ?? bearing, snapped: true, offTrack: 0 };
+  }
+
+  const api = {
+    setPosition(gps, b, { animate = true, duration = 700 } = {}) {
+      const r = resolve(gps, b);
+      bearing = r.bearing;
+      el.classList.toggle('lds-train--off', !r.snapped);
+      const from = { ...pos }, to = { lng: r.lng, lat: r.lat };
       cancelAnimationFrame(anim);
-      if (!animate) { pos = to; marker.setLngLat([to.lng, to.lat]); drawCone(); drawAcc(); return; }
+      if (!animate) { pos = to; marker.setLngLat([to.lng, to.lat]); redraw(); return r; }
       const t0 = performance.now();
       const step = now => {
         const k = Math.min(1, (now - t0) / duration), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
         pos = { lng: from.lng + (to.lng - from.lng) * e, lat: from.lat + (to.lat - from.lat) * e };
-        marker.setLngLat([pos.lng, pos.lat]);
+        marker.setLngLat([pos.lng, pos.lat]); drawHeading();
         if (k < 1) anim = requestAnimationFrame(step);
       };
       anim = requestAnimationFrame(step);
-      drawCone();
+      return r;   // { lng, lat, bearing, snapped, offTrack (m), along (m) }
     },
-    setBearing(b) { bearing = b; drawCone(); },
+    setBearing(b) { bearing = b; drawHeading(); },
     setAccuracy(m) { accuracy = m || 0; drawAcc(); },
-    getPosition() { return { ...pos }; },
-    remove() { cancelAnimationFrame(anim); map.off('rotate', drawCone); map.off('zoom', drawAcc); marker.remove(); },
+    getPosition() { return { ...pos, bearing }; },
+    remove() { cancelAnimationFrame(anim); map.off('rotate', drawHeading); map.off('pitch', drawHeading); map.off('zoom', drawAcc); marker.remove(); },
   };
+  api.setPosition({ lng: pos.lng, lat: pos.lat }, opts.bearing ?? null, { animate: false });
+  return api;
 }
