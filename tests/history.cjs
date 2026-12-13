@@ -108,19 +108,14 @@ async function cutout(history) {
 }
 
 async function checkRails(layer) {
-    // The rails keep the postcard's angle, so they can leave the frame through
-    // the bottom or a side. Walk up the left edge, along the bottom and up the
-    // right edge of the lower 40 %, including in the camera-free demo.
+    // Below the station, two rails should reach the foreground with the
+    // path visible between them, including in the camera-free demo.
     const rails = await layer.evaluate(c => {
-        const ctx = c.getContext("2d"), w = c.width, h = c.height, top = Math.floor(h * .6);
-        const alpha = (x, y, width, height) =>
-            [...ctx.getImageData(x, y, width, height).data].filter((_, i) => i % 4 === 3);
-        const edge = [...alpha(0, top, 1, h-top), ...alpha(0, h-1, w, 1), ...alpha(w-1, top, 1, h-top).reverse()];
-        let count = 0, previous = false;
-        for (const a of edge) {
+        const row = c.getContext("2d").getImageData(0, c.height-2, c.width, 1).data;
+        let count = 0;
+        for (let i=3; i<row.length; i+=4) {
             // Count the solid metal, excluding translucent wooden sleepers.
-            if (a === 255 && !previous) count++;
-            previous = a === 255;
+            if (row[i] === 255 && (i === 3 || row[i-4] !== 255)) count++;
         }
         return count;
     });

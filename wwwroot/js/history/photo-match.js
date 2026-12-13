@@ -47,8 +47,8 @@ export function setupPhotoMatch(frame, divider, signal) {
     const find = name => panel.querySelector(".match-" + name);
     const video = find("live"), shot = find("shot"), badge = find("badge");
     const layer = find("station"), compare = find("split");
+    const building = layer && stationCutout(layer, frame.querySelector(".view-old"), sheet.dataset.place, signal);
     const image = frame.querySelector(".view-new img");
-    const building = layer && stationCutout(layer, frame.querySelector(".view-old"), image, sheet.dataset.place, signal);
     const [past, present] = frame.querySelectorAll(".date-pair span");
     const hint = panel.querySelector("#views-hint");
     const open = find("open"), demo = find("demo"), take = find("take");
