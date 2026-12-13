@@ -107,6 +107,21 @@ async function cutout(history) {
     return layer;
 }
 
+async function checkRails(layer) {
+    // Below the station, two rails should reach the foreground with the
+    // path visible between them, including in the camera-free demo.
+    const rails = await layer.evaluate(c => {
+        const row = c.getContext("2d").getImageData(0, c.height-2, c.width, 1).data;
+        let count = 0;
+        for (let i=3; i<row.length; i+=4) {
+            // Count the solid metal, excluding translucent wooden sleepers.
+            if (row[i] === 255 && (i === 3 || row[i-4] !== 255)) count++;
+        }
+        return count;
+    });
+    assert.equal(rails, 2);
+}
+
 async function demo(p) {
     const history = sheet(p);
     const original = await history.locator(".date-slider").inputValue();
@@ -138,6 +153,7 @@ async function demo(p) {
     assert.equal(await dial.inputValue(), "101");
     await open(history,"Take photo");
     await history.locator('[data-result="close"]').waitFor();
+    await checkRails(layer);
     const opacity = history.getByRole("slider", {name:"Station opacity"});
     await opacity.press("Home");
     assert.equal(await layer.evaluate(e => getComputedStyle(e).opacity), "0");
@@ -164,6 +180,7 @@ async function photoMatch(p) {
     await open(history,"Live camera");
     await button(history,"Take photo").waitFor();
     const layer = await cutout(history);
+    await checkRails(layer);
     const before = await layer.evaluate(c => c.toDataURL());
     await layer.press("ArrowUp");
     await layer.press("ArrowLeft");

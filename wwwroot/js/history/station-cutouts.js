@@ -3,6 +3,7 @@
 // These placements are illustrative, especially where the station is gone.
 const stations = {
     ellezelles: {
+        track:{vanishX:.49, vanishY:.49, nearX:.48, gauge:.42},
         x:.78, y:.72, width:.45, centre:1171, base:939, span:882,
         outline:`M731 725 L841 649 984 640 985 446 970 429 1131 259 1167 260
             1185 246 1185 212 1182 208 1193 196 1242 198 1237 211
@@ -13,6 +14,7 @@ const stations = {
             788 866 789 751 776 727 Z`
     },
     flobecq: {
+        track:{vanishX:.52, vanishY:.68, nearX:.43, gauge:.37, bend:.16},
         x:.187, y:.82, width:.40, centre:167, base:427, span:308,
         outline:`M14 285 L25 284 109 227 119 232 119 213 111 205 121 205
             196 153 272 203 281 203 321 229 315 235 315 303 321 303
@@ -20,6 +22,7 @@ const stations = {
             116 452 87 455 85 429 20 432 20 295 Z`
     },
     ogy: {
+        track:{vanishX:.50, vanishY:.54, nearX:.37, gauge:.46},
         x:.74, y:.65, width:.59, centre:403, base:647, span:625,
         outline:`M91 503 L191 451 221 449 219 345 209 335 276 280 289 280
             289 258 287 257 292 254 328 256 329 234 326 233 330 230
@@ -30,6 +33,47 @@ const stations = {
             142 616 144 526 134 506 Z`
     }
 };
+
+// Perspective guides for today's paths. The scans end before the foreground
+// and have different viewpoints, so the rails are illustrative extensions.
+function drawTrack(ctx, site, x, y, size) {
+    const {width:w, height:h} = ctx.canvas;
+    const {vanishX, vanishY, nearX, gauge, bend = 0} = site.track;
+    const scale = size / 100;
+    const horizon = h * (y + (vanishY - site.y) * scale);
+    const depth = h * (1 - vanishY) * scale;
+    const end = (h - horizon) / depth + .02;
+    // t is proportional to inverse distance. Offsets are in track gauges.
+    function point(t, offset) {
+        const centre = vanishX + t * (nearX - vanishX + bend * (1 - t));
+        return [w * (x + (centre - site.x + t * gauge * offset) * scale), horizon + depth * t];
+    }
+    function strip(from, to, left, right, colour) {
+        ctx.beginPath();
+        ctx.moveTo(...point(from, left));
+        const steps = bend ? 24 : 1;
+        for (let i=1; i<=steps; i++) ctx.lineTo(...point(from + (to-from)*i/steps, left));
+        for (let i=steps; i>=0; i--) ctx.lineTo(...point(from + (to-from)*i/steps, right));
+        ctx.fillStyle = colour;
+        ctx.fill();
+    }
+    // The square at Flobecq had rails set into the cobbles.
+    if (!bend) {
+        for (let i=0; i<32; i++) {
+            const distance = .45 + i * .24;
+            const t = 1 / distance;
+            if (t > end + .25) continue;
+            strip(t, 1/(distance+.09), -.75, .75, "#382c24a6");
+            strip(t, 1/(distance+.065), -.75, .75, "#84735caa");
+            strip(t, 1/(distance+.012), -.75, .75, "#d6c6a69c");
+        }
+    }
+    for (const rail of [-.5,.5]) {
+        strip(.075, end, rail-.036, rail+.036, "#251d19b8");
+        strip(.075, end, rail-.023, rail+.023, "#786050");
+        strip(.075, end, rail-.018, rail+.009, "#efe5c9");
+    }
+}
 
 export function stationCutout(canvas, scan, slug, signal) {
     const site = stations[slug];
@@ -49,6 +93,7 @@ export function stationCutout(canvas, scan, slug, signal) {
     function draw(aiming = true) {
         const w = canvas.width, h = canvas.height;
         ctx.clearRect(0, 0, w, h);
+        drawTrack(ctx, site, x, y, size);
         function place(cx, cy, percent) {
             const scale = Math.min(w, h * 1.54) * site.width / site.span * percent / 100;
             ctx.translate(w * cx, h * cy);

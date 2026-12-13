@@ -173,10 +173,10 @@ export function setupPhotoMatch(frame, divider, signal) {
     function aim(offset) {
         if (building) {
             display("aim", simulated
-                ? t("Drag the station onto the dotted outline, then take your photo.",
-                    "Glissez la gare sur le contour en pointillés, puis prenez la photo.")
-                : t("Drag the postcard station into the live view. Adjust its size to fit the scene.",
-                    "Placez la gare de la carte postale dans le paysage et ajustez sa taille."));
+                ? t("Drag the station onto the dotted outline. Follow the rails to line up the view.",
+                    "Glissez la gare sur le contour en pointillés. Suivez les rails pour ajuster le cadrage.")
+                : t("Line up the rails with the path. Drag the station and adjust its size.",
+                    "Alignez les rails sur le chemin. Déplacez la gare et ajustez sa taille."));
             dialSettings(t("Station size","Taille de la gare"), 40, 160, building.size);
         } else {
             display("aim", simulated
