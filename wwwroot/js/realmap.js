@@ -113,15 +113,18 @@ function addLayers() {
         paint: { "line-color": "#fffdf2", "line-width": z(8, 40), "line-opacity": .85, "line-blur": 2 } });
     // Glow on the stretch to the next stop.
     map.addLayer({ id: "llds-track-leg", type: "line", source: "llds-leg", layout: line,
-        paint: { "line-color": "#e42127", "line-width": z(7, 34), "line-opacity": .28 } });
-    // Ballast, sleepers and two rails.
-    map.addLayer({ id: "llds-track-bed", type: "line", source: "llds-route", layout: line,
-        paint: { "line-color": "#b9a98a", "line-width": z(4, 22) } });
-    map.addLayer({ id: "llds-track-sleepers", type: "line", source: "llds-route", layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": "#6b4a2b", "line-width": z(4.5, 20), "line-dasharray": [0.22, 0.55] } });
-    for (const side of [-1, 1]) {
-        map.addLayer({ id: `llds-track-rail${side}`, type: "line", source: "llds-route", layout: line,
-            paint: { "line-color": "#3a3a3c", "line-width": z(.8, 2.6), "line-offset": z(side * 1.3, side * 6.5) } });
+        paint: { "line-color": "#e42127", "line-width": z(9, 40), "line-opacity": .35 } });
+    // Ballast, sleepers and two rails: the whole line dimmed, then the stretch
+    // from the player to the next stop drawn again at full strength (Jelle).
+    for (const [src, alpha, tag] of [["llds-route", .4, ""], ["llds-leg", 1, "-leg"]]) {
+        map.addLayer({ id: `llds-track-bed${tag}`, type: "line", source: src, layout: line,
+            paint: { "line-color": "#b9a98a", "line-width": z(4, 22), "line-opacity": alpha } });
+        map.addLayer({ id: `llds-track-sleepers${tag}`, type: "line", source: src, layout: { "line-join": "round", "line-cap": "butt" },
+            paint: { "line-color": "#6b4a2b", "line-width": z(4.5, 20), "line-dasharray": [0.22, 0.55], "line-opacity": alpha } });
+        for (const side of [-1, 1]) {
+            map.addLayer({ id: `llds-track-rail${side}${tag}`, type: "line", source: src, layout: line,
+                paint: { "line-color": "#3a3a3c", "line-width": z(.8, 2.6), "line-offset": z(side * 1.3, side * 6.5), "line-opacity": alpha } });
+        }
     }
     // Dashed hint from the visitor's GPS to the trail when they are off it.
     map.addLayer({ id: "llds-track-gpslink", type: "line", source: "llds-gps", layout: line,
@@ -218,17 +221,17 @@ function renderHud() {
     const small = document.createElement("small");
     small.textContent = there ? T("You are at", "Vous êtes à") : T("Next stop", "Prochain arrêt");
     const strong = document.createElement("strong");
-    strong.textContent = names[n];
     const info = document.createElement("span");
     info.className = "dist";
-    if (!there) {
+    if (there) strong.textContent = names[n];
+    else {
         const arrow = document.createElement("i");
-        // Arrow relative to the map's rotation so it points where to walk on screen.
+        // Points from the player to the stop, relative to the rotated map.
         arrow.style.transform = `rotate(${b - map.getBearing()}deg)`;
         arrow.textContent = "↑";
         arrow.title = compass[french() ? "fr" : "en"][sector];
-        info.append(arrow, ` ${km(along)} ${T("by the trail", "par le parcours")}`);
-        if (gpsFix && straight > 30) info.append(` · ${km(straight)} ${compass[french() ? "fr" : "en"][sector]}`);
+        strong.append(arrow, ` ${names[n]} · ${km(along)}`);
+        if (gpsFix && Math.abs(straight - along) > 150) info.textContent = `${km(straight)} ${T("as the crow flies", "à vol d’oiseau")} (${compass[french() ? "fr" : "en"][sector]})`;
     }
     hud.append(small, strong, info);
     if (n !== lastLeg) lastLeg = n;
