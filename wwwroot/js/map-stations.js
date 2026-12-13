@@ -549,3 +549,162 @@ export function addTrainMarker(map, opts = {}) {
   api.setPosition({ lng: pos.lng, lat: pos.lat }, opts.bearing ?? null, { animate: false });
   return api;
 }
+
+// ---------- historic landmarks (secondary, smaller, same visual family) ----------
+// landmarks: [{ id, name, lat, lng, type: 'mine'|'mill'|'church'|'castle'|'quarry'|'generic', note? }]
+function isoArt(draw) {
+  const out = [], pts = [];
+  const add = xy => { pts.push(xy); return xy; };
+  const fmt = v => v[0].toFixed(1) + ',' + v[1].toFixed(1);
+  const g = {
+    poly(p, fill, extra = '') { const xy = p.map(q => add(iso(...q))); out.push(`<polygon points="${xy.map(fmt).join(' ')}" fill="${fill}" ${extra}/>`); },
+    line(a, b, stroke, w = .8) { const p = add(iso(...a)), q = add(iso(...b)); out.push(`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round"/>`); },
+    circle(c, r, fill, extra = '') { const p = iso(...c); add([p[0] - r, p[1] - r]); add([p[0] + r, p[1] + r]); out.push(`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}" fill="${fill}" ${extra}/>`); },
+    box(x1, x2, y1, y2, z1, z2, top, left, right) {
+      g.poly([[x1, y1, z2], [x2, y1, z2], [x2, y2, z2], [x1, y2, z2]], top);
+      g.poly([[x1, y2, z1], [x2, y2, z1], [x2, y2, z2], [x1, y2, z2]], left);
+      g.poly([[x2, y1, z1], [x2, y2, z1], [x2, y2, z2], [x2, y1, z2]], right);
+    },
+    pyramid(x1, x2, y1, y2, z, apex, cl, cr) {
+      const a = [(x1 + x2) / 2, (y1 + y2) / 2, apex];
+      g.poly([[x1, y2, z], [x2, y2, z], a], cl); g.poly([[x2, y1, z], [x2, y2, z], a], cr);
+    },
+    ground(w, d) { g.poly([[0, 0, 0], [w, 0, 0], [w, d, 0], [0, d, 0]], '#e3dcc6'); g.poly([[0, d, 0], [w, d, 0], [w, d, -1.5], [0, d, -1.5]], '#c9bd9a'); g.poly([[w, 0, 0], [w, d, 0], [w, d, -1.5], [w, 0, -1.5]], '#b8ab87'); },
+  };
+  draw(g);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  pts.forEach(([x, y]) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); });
+  minX -= 2; minY -= 2; maxX += 2; maxY += 2;
+  return { body: out.join(''), vb: [minX, minY, maxX - minX, maxY - minY] };
+}
+const BR = '#b4472f', BRr = shade('#b4472f', .78), STONE = '#d9d0bd', STONEr = '#b9ae97', SLATE = '#3d4654';
+const LANDMARK_ART = {
+  mine: g => { // headframe (chevalement) over a shaft, winding house, slag heap
+    g.ground(44, 30);
+    g.poly([[24, 2, 0], [44, 2, 0], [44, 26, 0], [34, 14, 16]], '#3e3a36'); g.poly([[24, 26, 0], [44, 26, 0], [34, 14, 16]], '#57514a');
+    g.box(4, 18, 14, 26, 0, 10, BR, BR, BRr); g.poly([[3, 27, 10], [19, 27, 10], [19, 20, 15], [3, 20, 15]], SLATE);
+    g.poly([[3, 13, 10], [3, 27, 10], [3, 20, 15]], shade(SLATE, .85));
+    g.line([12, 8, 0], [16, 12, 34], '#2b2f36', 1.6); g.line([22, 8, 0], [16, 12, 34], '#2b2f36', 1.6);
+    g.line([12, 16, 0], [16, 12, 34], '#2b2f36', 1.6); g.line([22, 16, 0], [16, 12, 34], '#2b2f36', 1.6);
+    g.line([13, 9, 10], [21, 15, 10], '#2b2f36', 1); g.line([14, 10, 20], [19, 14, 20], '#2b2f36', 1);
+    g.circle([16, 12, 35], 4, 'none', 'stroke="#2b2f36" stroke-width="1.6"'); g.circle([16, 12, 35], 1.2, '#E42127');
+  },
+  quarry: g => { // stone quarry (porphyry around Lessines): stepped pit + crane
+    g.ground(40, 30);
+    g.poly([[6, 6, 0], [34, 6, 0], [34, 24, 0], [6, 24, 0]], '#8f8a80'); g.poly([[10, 10, -.1], [30, 10, -.1], [30, 20, -.1], [10, 20, -.1]], '#6f6a62');
+    g.box(28, 34, 2, 8, 0, 6, STONE, STONE, STONEr);
+    g.line([31, 5, 6], [31, 5, 26], '#2b2f36', 1.6); g.line([31, 5, 26], [16, 14, 22], '#2b2f36', 1.4); g.line([16, 14, 22], [16, 14, 8], '#5a5a5a', .7);
+    g.box(14.5, 17.5, 12.5, 15.5, 5, 8, '#c9a24a', '#b18b3a', '#9b7a33');
+  },
+  mill: g => { // brick tower mill with sails
+    g.ground(30, 30);
+    g.box(9, 21, 9, 21, 0, 26, '#efe3c8', '#efe3c8', '#d6c8a8');
+    g.pyramid(8, 22, 8, 22, 26, 36, '#7a3b2a', '#5f2e21');
+    g.poly([[13, 21, 0], [17, 21, 0], [17, 21, 7], [13, 21, 7]], '#5a3524');
+    g.poly([[14, 21, 14], [16, 21, 14], [16, 21, 17], [14, 21, 17]], '#2b3440');
+    const hub = [15, 23, 27];
+    [[-16, 0, 16], [16, 0, -16], [-15, 0, -15], [15, 0, 15]].forEach(([dx, , dz], i) => {
+      const end = [hub[0] + dx * .9, hub[1], hub[2] + (i < 2 ? dz : dz)];
+      g.line(hub, end, '#6b4a2e', 1.4);
+      const m = [(hub[0] + end[0]) / 2, hub[1], (hub[2] + end[2]) / 2];
+      g.poly([[m[0] - 1.5, hub[1] + .1, m[2] - 1.5], [end[0], hub[1] + .1, end[2]], [end[0] + 2, hub[1] + .1, end[2] + 2], [m[0] + .5, hub[1] + .1, m[2] + .5]], 'rgba(255,253,242,.9)', 'stroke="#6b4a2e" stroke-width=".5"');
+    });
+    g.circle(hub, 1.8, '#2b2b2b');
+  },
+  church: g => { // nave + west tower with spire
+    g.ground(40, 26);
+    g.box(4, 30, 7, 19, 0, 14, STONE, STONE, STONEr);
+    g.poly([[3, 20, 14], [31, 20, 14], [31, 13, 21], [3, 13, 21]], SLATE); g.poly([[31, 6, 14], [31, 20, 14], [31, 13, 21]], STONEr);
+    [9, 15, 21].forEach(x => g.poly([[x, 19, 5], [x + 2.4, 19, 5], [x + 2.4, 19, 10], [x + 1.2, 19, 11.5], [x, 19, 10]], '#2b3440'));
+    g.box(29, 37, 9, 17, 0, 26, STONE, STONE, STONEr);
+    g.poly([[32, 17, 18], [34, 17, 18], [34, 17, 22], [33, 17, 23], [32, 17, 22]], '#2b3440');
+    g.pyramid(28.5, 37.5, 8.5, 17.5, 26, 42, SLATE, shade(SLATE, .8));
+    g.line([33, 13, 42], [33, 13, 46], '#c9a24a', 1); g.line([31.5, 13, 44.5], [34.5, 13, 44.5], '#c9a24a', 1);
+  },
+  castle: g => { // keep with crenellations + corner tower
+    g.ground(40, 34);
+    g.box(6, 30, 6, 28, 0, 8, STONE, STONE, STONEr);
+    g.box(10, 24, 10, 24, 0, 22, STONE, STONE, STONEr);
+    for (let x = 10; x < 24; x += 3) g.box(x, x + 1.6, 22.4, 24, 22, 24.5, STONE, STONE, STONEr);
+    for (let y = 10; y < 24; y += 3) g.box(22.4, 24, y, y + 1.6, 22, 24.5, STONE, STONE, STONEr);
+    g.poly([[15, 24, 12], [18, 24, 12], [18, 24, 17], [16.5, 24, 18.5], [15, 24, 17]], '#2b3440');
+    g.box(27, 33, 23, 29, 0, 18, STONE, STONE, STONEr); g.pyramid(26.5, 33.5, 22.5, 29.5, 18, 27, SLATE, shade(SLATE, .8));
+    g.poly([[16, 28, 0], [20, 28, 0], [20, 28, 6], [18, 28, 7.5], [16, 28, 6]], '#5a3524');
+    g.line([31, 26, 27], [31, 26, 32], '#2b2b2b', .8); g.poly([[31, 26, 32], [35, 26, 30.8], [31, 26, 29.6]], '#E42127');
+  },
+  generic: g => { // memorial stone / monument
+    g.ground(22, 22);
+    g.box(6, 16, 6, 16, 0, 3, STONEr, STONE, STONEr);
+    g.box(8.5, 13.5, 8.5, 13.5, 3, 18, STONE, STONE, STONEr);
+    g.pyramid(8.5, 13.5, 8.5, 13.5, 18, 22, STONE, STONEr);
+    g.poly([[9.5, 13.5, 9], [12.5, 13.5, 9], [12.5, 13.5, 11], [9.5, 13.5, 11]], '#c9a24a');
+  },
+};
+LANDMARK_ART.heritage = g => { // old brick hall with stepped (Flemish) gable, e.g. a medieval hospital
+  g.ground(38, 26);
+  g.box(4, 30, 6, 20, 0, 13, BR, BR, BRr);
+  g.poly([[3, 21, 13], [31, 21, 13], [31, 13, 22], [3, 13, 22]], '#7a3b2a');
+  // stepped gable on the +x end
+  g.poly([[30, 6, 13], [30, 20, 13], [30, 20, 15], [30, 17.5, 15], [30, 17.5, 18], [30, 15, 18], [30, 15, 22], [30, 11, 22], [30, 11, 18], [30, 8.5, 18], [30, 8.5, 15], [30, 6, 15]], BRr);
+  g.poly([[30, 12, 15.5], [30, 14, 15.5], [30, 14, 19], [30, 12, 19]], '#2b3440');
+  [7, 12, 17, 22].forEach(x => g.poly([[x, 20, 4], [x + 2.4, 20, 4], [x + 2.4, 20, 9], [x + 1.2, 20, 10.3], [x, 20, 9]], '#2b3440'));
+  g.poly([[26, 20, 0], [28.6, 20, 0], [28.6, 20, 6], [26, 20, 6]], '#5a3524');
+  g.line([10, 13, 22], [10, 13, 27], '#3a3a3a', 1.2); g.poly([[8.5, 13, 27], [11.5, 13, 27], [10, 13, 30]], '#7a3b2a');
+};
+LANDMARK_ART.mine_shaft = LANDMARK_ART.mine;
+LANDMARK_ART.hospital = LANDMARK_ART.heritage;
+LANDMARK_ART.windmill = LANDMARK_ART.mill;
+LANDMARK_ART.chapel = LANDMARK_ART.church;
+LANDMARK_ART.monument = LANDMARK_ART.generic;
+const artCache = {};
+export function landmarkSvg(type, scale = 1) { const a = landmarkArt(type); return `<svg viewBox="${a.vb.join(' ')}" width="${a.vb[2] * scale}" height="${a.vb[3] * scale}">${a.body}</svg>`; }
+function landmarkArt(type) { const k = LANDMARK_ART[type] ? type : 'generic'; return artCache[k] || (artCache[k] = isoArt(LANDMARK_ART[k])); }
+
+const LM_CSS = `
+.lds-lm{position:relative;width:0;height:0;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
+.lds-lm__body{position:absolute;left:0;top:0;transform-origin:0 0}
+.lds-lm__art{position:absolute;display:block;filter:drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 .8px #fff) drop-shadow(0 2px 2px rgba(0,0,0,.22))}
+.lds-lm__label{position:absolute;transform:translate(-50%,0);white-space:nowrap;background:rgba(255,253,242,.94);color:#4a4733;
+  font:600 11px/1.1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:3px 7px;border-radius:7px;border:1px solid #cfc8a6;pointer-events:none;transition:opacity .2s}
+.lds-lm--hidelabel .lds-lm__label{opacity:0}
+.lds-lm:focus-visible .lds-lm__label{box-shadow:0 0 0 2px #f6b54a}
+`;
+
+export function addLandmarks(map, landmarks, opts = {}) {
+  injectCss();
+  if (!document.getElementById('lds-lm-css')) { const st = document.createElement('style'); st.id = 'lds-lm-css'; st.textContent = LM_CSS; document.head.appendChild(st); }
+  const ml = opts.maplibregl || (typeof window !== 'undefined' && window.maplibregl);
+  if (!ml) throw new Error('addLandmarks: maplibregl not found, pass { maplibregl }');
+  const ART = 0.85;   // smaller than stations: visually secondary
+  const items = landmarks.map(lm => {
+    const art = landmarkArt(lm.type);
+    const w = art.vb[2] * ART, h = art.vb[3] * ART;
+    const el = document.createElement('div');
+    el.className = 'lds-lm'; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', lm.name);
+    // art stands on the point (bottom centre), label just below it
+    el.innerHTML = `<div class="lds-lm__body"><svg class="lds-lm__art" viewBox="${art.vb.join(' ')}" width="${w}" height="${h}" style="left:${-w / 2}px;top:${-h * .88}px">${art.body}</svg>
+      <div class="lds-lm__label" style="left:0;top:${h * .12 + 2}px"></div></div>`;
+    el.querySelector('.lds-lm__label').textContent = lm.name;
+    const fire = e => { e.stopPropagation(); opts.onSelect && opts.onSelect(lm); };
+    el.addEventListener('click', fire);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(e); } });
+    const marker = new ml.Marker({ element: el, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport' }).setLngLat([lm.lng, lm.lat]).addTo(map);
+    marker.getElement().style.zIndex = '500';   // below stations (1000+) and the train (5000)
+    return { lm, el, marker, body: el.querySelector('.lds-lm__body') };
+  });
+  const minZoom = opts.minZoom ?? 11.5, labelZoom = opts.labelZoom ?? 13.2;
+  function onZoom() {
+    const z = map.getZoom();
+    const s = zoomScale(z) * (map.getPitch() < 15 ? 0.8 : 1);
+    items.forEach(it => {
+      it.body.style.transform = `scale(${s})`;
+      it.el.style.display = z < minZoom ? 'none' : '';
+      it.el.classList.toggle('lds-lm--hidelabel', z < labelZoom);
+    });
+  }
+  map.on('zoom', onZoom); map.on('pitchend', onZoom); onZoom();
+  return {
+    remove() { map.off('zoom', onZoom); map.off('pitchend', onZoom); items.forEach(i => i.marker.remove()); },
+    getElement(id) { return items.find(i => i.lm.id === id)?.el; },
+  };
+}
