@@ -27,7 +27,7 @@ With `ride=1` or `demo=1`, set `station` to `ellezelles`, `flobecq`, `ogy` or `l
 ## Explore and collect
 
 - Jump between stops on **Route map**, rotate and zoom in **Explore**, or follow the 13.2 km [GPX trail](wwwroot/trails/trails.gpx) with **Locate me**. The illustrated cab ride follows the modern RAVeL to the N42 north of Lessines station. Check [route notes and detours](docs/history.md) before visiting.
-- Tap Gaston’s portrait for a story in French or English. His voice is synthetic. At Ellezelles, Flobecq and Ogy, tap **Gaston 3D** during playback to enter the platform without interrupting him. Choose **Station**, **Gaston 3D** or **His view**. Tap the corners icon to change the size of the view. At the N42, he appears in the cab window.
+- Use **EN** or **FR** to change the interface, transcript and voice together. Tap Gaston’s portrait for a story. His voice is synthetic. At Ellezelles, Flobecq and Ogy, tap **Gaston 3D** during playback to enter the platform without interrupting him. Choose **Station**, **Gaston 3D** or **His view**. Tap the corners icon to change the size of the view. At the N42, he appears in the cab window.
 - Use **Train sounds** to hear the engine pull away, coast and brake. The exhaust follows the speedometer even in the accelerated demo.
 - Tap **Stop & ask Gaston** on a ride, or **Ask Gaston** at a station or in manual mode. The nearest of [ten local stories](docs/trail-questions.md) opens first. Try the **Family quiz** or a **Puzzle** based on the postcards. Returning resumes the automatic ride. In manual mode, choose a speed to depart again.
 - A film suggestion appears when you reach Flobecq or Ogy. Tap the preview to watch, or dismiss it for this visit. With GPS, the suggestion appears within about 100 m of the stop on the trail. The regional montage stays in **Films**.
@@ -37,7 +37,7 @@ With `ride=1` or `demo=1`, set `station` to `ellezelles`, `flobecq`, `ogy` or `l
 - For an indoor demonstration, choose **Try demo**. Take a photo straight away to see the retry prompt. Choose **Retake**, drag the station onto the dotted outline until it turns green and take another photo. Slide **Station opacity** back and forth to reveal the street today. The demo checks the placement against an illustrative outline. It needs no camera, GPS or upload.
 - Open **Time shutter** at any of the four stops. Align the postcard by eye and slide it across the camera view. Lessines starts with the blue gateway photograph. **Use photo** compares a file privately. GPS stays on the device.
 - In **Community photos**, choose a dated view, then use it as the past image or compare it with the one already on screen. To contribute, tap **Add a photo**, **Share this photo** after selecting a file, or **Share this view** while using the camera. Check the preview, enter the year, optionally describe the scene and confirm you can share it. **Publish photo** sends a resized copy and makes it public immediately, in year order at that stop. Use **Report photo** to flag a problem privately.
-- Fill the **Stamp book** with eight stamps. Solve the three station puzzles in any order, assemble their fragments in the Ogy finale and finish one extra challenge at each of the four stops.
+- Fill the **Stamp book** with eight stamps. Solve the three station puzzles in any order, assemble their fragments in the Ogy finale and finish one extra challenge at each of the four stops. At Ellezelles, open **History → Punch the tickets** for the extra stamp.
 
 ## Play together
 

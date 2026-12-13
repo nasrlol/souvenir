@@ -6,6 +6,10 @@
     {
         <button class="back" @onclick="OnViews"><RailIcon Name="compare"/> @T("Compare street photos", "Comparer les vues de rue") →</button>
     }
+    @if (Stop == 0 && OnJunction.HasDelegate)
+    {
+        <button class="back" @onclick="OnJunction">@T("Punch the tickets", "Poinçonner les billets") →</button>
+    }
     <p>@Facts[Stop]</p>
     <a href="@Links[Stop]" target="_blank" rel="noopener">@Sources[Stop] ↗</a>
 
@@ -73,6 +77,7 @@
 @code {
     [Parameter] public int Stop { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnJunction { get; set; }
     [Parameter] public EventCallback OnViews { get; set; }
     [Parameter] public bool ShowArchiveLink { get; set; } = true;
 

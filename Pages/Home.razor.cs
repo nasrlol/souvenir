@@ -36,7 +36,7 @@ public partial class Home : IAsyncDisposable
     private IJSObjectReference? map, speech, ui;
     private DotNetObjectReference<Home>? self;
     private TrailRoute? route;
-    private bool loaded, speaking, tracking, french = true, transcript, sound, ready, newFinale;
+    private bool loaded, speaking, tracking, transcript, sound, ready, newFinale;
     private readonly HashSet<string> fragments = [];
     private HashSet<string> earned = [];
     private enum Panel { Ride, Lines, Shutter, History, Book, Notes, Films, Puzzle, Bonus, Finale, Questions }
@@ -48,7 +48,7 @@ public partial class Home : IAsyncDisposable
     private bool finished => earned.Contains(PuzzleIds.FinalePuzzle);
     private bool Done => stop < 3 && fragments.Contains(PuzzleIds.FragmentsInOrder[stop]);
     private int Next => Enumerable.Range(0,3).Select(i => reverse ? 2-i : i).FirstOrDefault(i => !fragments.Contains(PuzzleIds.FragmentsInOrder[i]), 2);
-    private string SpokenText => french ? current.French : current.Story;
+    private string SpokenText => T(current.Story, current.French);
     private string? focus;
 
     protected override void OnInitialized()
@@ -143,7 +143,8 @@ public partial class Home : IAsyncDisposable
     {
         French = !French;
         await Invoke(ui, "language", T("en", "fr"));
-        focus = "sheet";
+        if (speaking) await Invoke(speech, "playVoice", self, SpokenText, current.Slug, French);
+        if (panel == Panel.Lines) focus = "sheet";
     }
 
     private async Task Board(LinePicker.Boarding choice)
@@ -258,12 +259,7 @@ public partial class Home : IAsyncDisposable
             return;
         }
         if (!speaking) await Invoke(map, "audio", false);
-        await Invoke(speech, "playVoice", self, speaking ? "" : SpokenText, current.Slug, french);
-    }
-    private async Task SwitchVoice()
-    {
-        french = !french;
-        if (speaking) await Invoke(speech, "playVoice", self, SpokenText, current.Slug, french);
+        await Invoke(speech, "playVoice", self, speaking ? "" : SpokenText, current.Slug, French);
     }
     [JSInvokable] public void Voice(bool active, string? error)
     {

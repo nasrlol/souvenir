@@ -7,6 +7,37 @@ const button = (page, name) => page.getByRole("button", {name, exact:true});
 const tap = (page, name) => button(page, name).tap();
 const frame = page => page.locator('.history-frame[data-state="ready"][data-camera="guide"] canvas');
 
+async function stationLanguage(page) {
+    await open(page,"ride=1&station=ellezelles");
+    await page.locator(".ask:enabled").waitFor();
+    await page.locator(".script").tap();
+    for (const french of [false, true, false]) {
+        const code = french ? "fr" : "en";
+        await button(page, french ? "Mes questions" : "Ask Gaston").waitFor();
+        assert.equal(await page.locator("main").getAttribute("lang"), code);
+        assert.equal(await page.locator("html").getAttribute("lang"), code);
+        assert.equal(new URL(page.url()).searchParams.get("lang"), code);
+        assert.equal(await page.locator(".actions button").count(), 1);
+        assert.equal(await page.locator(".actions button").innerText(), french ? "Jouer →" : "Play puzzle →");
+        assert.match(await page.locator(".story p").innerText(), french ? /Vos billets/ : /Tickets, please/);
+        await page.locator(".lang").tap();
+    }
+    await page.reload();
+    await page.locator(".ask:enabled").waitFor();
+    await tap(page,"Jouer →");
+    await page.locator(".pz-ellezelles").waitFor();
+    await tap(page,"← Retour au train");
+    await tap(page,"Passer en anglais");
+    await tap(page,"Play puzzle →");
+    await page.locator(".pz-ellezelles").waitFor();
+    await tap(page,"← Back to train");
+    // A direct photo link without a language must use the saved choice too.
+    await page.goto(new URL("/?view=street&station=ellezelles",origin).href);
+    await tap(page,"Try demo");
+    await page.getByRole("slider",{name:"Station size"}).waitFor();
+    await tap(page,"Cancel");
+}
+
 async function interruptions(page) {
     await open(page,"ride=1&station=lessines");
     await page.locator("#cab[data-painted]").waitFor();
@@ -18,8 +49,10 @@ async function interruptions(page) {
     await page.locator(".guide-stage.returning").waitFor();
     await tap(page,"Listen to Gaston");
     await page.locator(".guide-stage.on-stage:not(.arriving,.returning)").waitFor();
-    // The conductor defaults to French even when the controls are in English.
-    await tap(page,"Change narration language, currently French");
+    await tap(page,"Switch to French");
+    await button(page,"Arrêter le récit").waitFor();
+    await page.waitForFunction(()=>window.voices.at(-1)?.src.endsWith("/voice/fr/lessines.mp3"));
+    await tap(page,"Passer en anglais");
     await page.waitForFunction(()=>{
         const track=window.voices.at(-1);
         return !track?.paused && track?.src.endsWith("/voice/lessines.mp3");
@@ -130,6 +163,7 @@ async function betweenStations(page) {
         };
     });
     try {
+        await stationLanguage(page);
         await interruptions(page);
         await platform(page);
         await betweenStations(page);

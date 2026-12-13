@@ -1,4 +1,4 @@
-<div class="atlas @Mode">
+<div class="atlas @Mode" lang="@Locale">
     <canvas id="cab" aria-label="@T("View from the train on Line 87","Vue depuis le train de la ligne 87")"></canvas>
     <canvas id="explore" aria-label="@T("Nearby stops. Drag to turn, pinch to zoom, tap a station to visit.", "Arrêts proches. Faites glisser pour tourner, pincez pour zoomer et touchez une gare pour la visiter.")"></canvas>
     <canvas id="rail" aria-label="@T("Illustrated map of the Line 87 trail","Carte illustrée de la ligne 87")"></canvas>
@@ -14,6 +14,7 @@
 </div>
 
 @code {
+    [Parameter] public string? Locale { get; set; }
     [Parameter] public string Mode { get; set; } = "cab";
     [Parameter] public int Selected { get; set; }
     [Parameter] public EventCallback<int> OnSelect { get; set; }
