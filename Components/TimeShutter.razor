@@ -5,11 +5,11 @@
     <link href="css/shutter.css" rel="stylesheet" />
 </HeadContent>
 
-@if (Views is { Platform: { } platform } collection)
+@if (Views is { } collection)
 {
     var station = Station.All[Stop];
-    var card = alternate ? collection.Alternate ?? platform : platform;
-    <dialog class="shutter" @ref="viewer" aria-labelledby="shutter-name">
+    var card = alternate ? collection.Alternate : collection.Platform;
+    <dialog class="shutter" @ref="viewer" aria-labelledby="shutter-name" data-station="@station.Slug" lang="@T("en", "fr")">
         <header>
             <button type="button" aria-label="@T("Close time shutter", "Fermer le volet du temps")" @onclick="Close">
                 <svg aria-hidden="true" width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.5 2 9l7.5 7.5" /></svg>
@@ -19,31 +19,42 @@
         </header>
         <div class="sh-frame">
             <video muted autoplay playsinline disablepictureinpicture aria-label="@T("Present-day view", "Vue actuelle")"></video>
-            <div class="sh-past" role="group" aria-label="@T("Move the postcard with the arrow keys", "Déplacez la carte avec les touches fléchées")">
-                <img src="@card.Src" alt="@card.Caption" data-focus="@card.Focus" draggable="false" />
+            <div class="sh-past" role="group" aria-label="@T("Move the image with the arrow keys", "Déplacez l’image avec les touches fléchées")">
+                <img src="@(card?.Src ?? collection.Earlier.Src)" alt="@(card?.Caption ?? T("The blue gateway", "La porte bleue"))" data-focus="@(card?.Focus ?? 50)" draggable="false" />
             </div>
-            <div class="sh-tags" hidden><span class="sh-now">@T("Live", "En direct")</span><span class="sh-then">@T("Railway era", "Au temps du train")</span></div>
+            <div class="sh-tags" hidden><span class="sh-now">@T("Live", "En direct")</span><span class="sh-then">@(card == null ? collection.Earlier.Label : T("Railway era", "Au temps du train"))</span></div>
             <div class="sh-split" hidden>
-                <input type="range" dir="rtl" min="0" max="100" value="50" aria-label="@T("Reveal postcard", "Révéler la carte postale")" aria-describedby="sh-guide" />
+                <input type="range" dir="rtl" min="0" max="100" value="50" aria-label="@(card == null ? T("Reveal photo", "Révéler la photo") : T("Reveal postcard", "Révéler la carte postale"))" aria-describedby="sh-guide" />
                 <i aria-hidden="true"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4 2 10 8 16 M18 4 24 10 18 16"/></svg></i>
             </div>
             <div class="sh-direction" id="sh-direction" hidden></div>
         </div>
         <footer>
-            @if (collection.Alternate is { } second)
-            {
-                <div class="sh-cards" role="group" aria-label="@T("Railway postcards", "Cartes ferroviaires")">
-                    <button aria-pressed="@(!alternate ? "true" : "false")" @onclick="() => alternate = false">@platform.Caption</button>
-                    <button aria-pressed="@(alternate ? "true" : "false")" @onclick="() => alternate = true">@second.Caption</button>
-                </div>
-            }
-            else
-            {
-                <p class="sh-caption">@card.Caption</p>
-            }
-            <div class="sh-message" role="status" id="sh-guide">@T("Open the camera or choose a photo to compare this postcard with today’s view.", "Ouvrez la caméra ou choisissez une photo pour comparer la carte à la vue actuelle.")</div>
+            <div class="sh-original">
+                @if (collection.Alternate is { } second && collection.Platform is { } platform)
+                {
+                    <div class="sh-cards" role="group" aria-label="@T("Railway postcards", "Cartes ferroviaires")">
+                        <button aria-pressed="@(!alternate ? "true" : "false")" @onclick="() => alternate = false">@platform.Caption</button>
+                        <button aria-pressed="@(alternate ? "true" : "false")" @onclick="() => alternate = true">@second.Caption</button>
+                    </div>
+                }
+                else if (card != null)
+                {
+                    <p class="sh-caption">@card.Caption</p>
+                }
+                else
+                {
+                    <p class="sh-caption">@T("The blue gateway", "La porte bleue") · @collection.Earlier.Label</p>
+                    <a class="sh-credit" href="@collection.Earlier.CreditLink" target="_blank" rel="noopener">@collection.Earlier.Author</a>
+                    <a class="sh-credit" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0 · WebP</a>
+                }
+            </div>
+            <div class="sh-selected" hidden>
+                <span></span><button type="button">@T("Original view", "Vue d’origine")</button>
+            </div>
+            <div class="sh-message" role="status" id="sh-guide">@T("Open the camera or choose a photo to compare the two views.", "Ouvrez la caméra ou choisissez une photo pour comparer les deux vues.")</div>
             <div class="sh-align">
-                <label>Zoom <input type="range" min="100" max="350" value="100" step="5" aria-label="@T("Postcard zoom", "Zoom sur la carte postale")" /></label>
+                <label>Zoom <input type="range" min="100" max="350" value="100" step="5" aria-label="@(card == null ? T("Photo zoom", "Zoom sur la photo") : T("Postcard zoom", "Zoom sur la carte postale"))" /></label>
                 <button type="button" class="sh-reset">@T("Reset", "Recentrer")</button>
             </div>
             <div class="sh-actions">
@@ -53,12 +64,17 @@
                 <input type="file" class="sh-file" accept="image/*" hidden />
                 <button type="button" class="sh-gps" aria-pressed="false" aria-describedby="sh-direction">@T("Find station", "Situer la gare")</button>
             </div>
-            <p class="sh-privacy">@T("GPS points to the station area. Line up the view by eye from a safe spot. Your photos and location stay on this device.", "Le GPS indique les environs de la gare. Cadrez la vue à l’œil depuis un endroit sûr. Vos photos et votre position restent sur cet appareil.")</p>
+            <div class="sh-community">
+                <button type="button" class="sh-browse"><RailIcon Name="book" />@T("Community photos", "Photos partagées")</button>
+                <button type="button" class="sh-add">@T("Add a photo", "Ajouter une photo")</button>
+            </div>
+            <p class="sh-privacy">@T("Line up the view from a safe spot. GPS stays on your device. Photos stay private unless you submit one.", "Cadrez la vue en lieu sûr. Le GPS reste sur votre appareil. Seules les photos que vous envoyez sont partagées.")</p>
             @if (OnHistory.HasDelegate)
             {
-                <button class="sh-history" @onclick="OnHistory">@T("Street photos and 3D station", "Vues de rue et gare 3D") →</button>
+                <button class="sh-history" @onclick="OnHistory">@(collection.HasModel ? T("Street photos and 3D station", "Vues de rue et gare 3D") : T("Street photos", "Vues de rue")) →</button>
             }
         </footer>
+        <ShutterArchive StationName="@station.Name" />
     </dialog>
 }
 
@@ -76,7 +92,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (closed || displayed == Stop || Views?.Platform == null) return;
+        if (closed || displayed == Stop || Views == null) return;
         displayed = Stop;
         try
         {

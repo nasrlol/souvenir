@@ -97,10 +97,7 @@
                         <button class="model" @onclick="() => History(StationHistory.Mode.Model)"><RailIcon Name="cube" />@T("3D station","Gare 3D")</button>
                     }
                     <button class="compare" @onclick="() => History(StationHistory.Mode.Street)"><RailIcon Name="compare" />@T("Compare","Comparer")</button>
-                    @if (StationViews.All[current.Slug].Platform != null)
-                    {
-                        <button class="lens" aria-label="@T("Time shutter","Hier et aujourd’hui")" @onclick="() => Show(Panel.Shutter)"><RailIcon Name="camera" /></button>
-                    }
+                    <button class="lens" aria-label="@T("Time shutter","Hier et aujourd’hui")" @onclick="() => Show(Panel.Shutter)"><RailIcon Name="camera" /></button>
                 </div>
             }
             <div class="backup" aria-hidden="@loaded.ToString().ToLowerInvariant()"><img src="@current.Card" alt="@current.Caption"/></div>

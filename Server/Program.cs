@@ -7,15 +7,24 @@ if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 // Keep room secrets out of the default request logs.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2048);
-builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+builder.Services.AddCors(options =>
 {
     var origins = builder.Configuration["FamilyOrigin"] ?? "http://localhost:5161,https://localhost:7013";
-    policy.WithOrigins(origins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-    policy.WithMethods("GET", "POST").WithHeaders("Content-Type");
-}));
+    var allowed = origins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    options.AddDefaultPolicy(policy => policy.WithOrigins(allowed).WithMethods("GET", "POST").WithHeaders("Content-Type"));
+    options.AddPolicy("photos", policy => policy.WithOrigins([.. allowed, "https://0.0.0.1"])
+        .WithMethods("GET", "POST").WithHeaders("Content-Type"));
+});
 
 var app = builder.Build();
 var directory = Path.GetFullPath(builder.Configuration["FamilyData"] ?? "data", app.Environment.ContentRootPath);
+var photos = new PhotoArchive(Path.GetFullPath(
+    builder.Configuration["PhotoData"] ?? Path.Combine(directory, "photos"), app.Environment.ContentRootPath));
+if (args is ["photos", ..])
+{
+    Environment.ExitCode = photos.Review(args[1..]);
+    return;
+}
 Directory.CreateDirectory(directory);
 // Fixed-size stripes prevent unbounded lock allocation from arbitrary room codes.
 var gates = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
@@ -30,6 +39,7 @@ app.Use(async (context, next) =>
 
 app.MapGet("/family/{room}", (string room, CancellationToken ct) => Board(room, null, ct));
 app.MapPost("/family/{room}", (string room, Submission input, CancellationToken ct) => Board(room, input, ct));
+photos.Map(app);
 app.Run();
 
 static bool IsId(string? value) =>

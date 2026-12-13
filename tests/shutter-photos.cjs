@@ -1,0 +1,124 @@
+// Run against the local game and an empty disposable PhotoData directory.
+const { chromium } = require("playwright");
+const { execFileSync } = require("node:child_process");
+const assert = require("node:assert/strict");
+const { existsSync } = require("node:fs");
+const path = require("node:path");
+const root = path.join(__dirname, "..");
+const photoDir = path.resolve(root, "bin/shutter-check/photos");
+const board = "http://localhost:5162/photos/ogy";
+const button = (parent, name) => parent.getByRole("button", {name, exact:true});
+const review = (...args) => execFileSync("dotnet", [
+    path.join(root,"Server/bin/Release/net11.0/Family.dll"), "photos", ...args
+], {env:{...process.env, PhotoData:photoDir}, encoding:"utf8"});
+const shutter = page => page.locator("dialog.shutter");
+const archive = page => page.locator(".sh-archive");
+const open = async (page, station="ogy", language="en") => {
+    await page.goto("http://localhost:5161/?ride=1&station="+station+"&lang="+language);
+    await button(page, language==="en" ? "Time shutter" : "Hier et aujourd’hui").click();
+    await shutter(page).waitFor();
+};
+const phone = {viewport:{width:360,height:740},isMobile:true,hasTouch:true,permissions:["camera"]};
+
+(async () => {
+    assert(existsSync(path.join(photoDir, "photos.db")), "Start the API with the test PhotoData directory.");
+    const isolated = await fetch(board).then(r=>r.json());
+    assert.deepEqual(isolated.items,[]);
+    const browser = await chromium.launch({args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]});
+    const page = await browser.newPage(phone);
+    const errors = [], sent = [], created = [];
+    page.setDefaultTimeout(12000);
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("request", req => { if(req.method()==="POST") sent.push(req.url()); });
+    const check = () => assert.deepEqual(errors,[]);
+    try {
+        await open(page);
+        const s = shutter(page), d = archive(page);
+        const original = await s.locator(".sh-past img").evaluate(img=>img.src);
+        await s.locator(".sh-file").setInputFiles(path.join(root,"wwwroot/trails/ogy.jpg"));
+        await button(s,"Share this photo").click();
+        await d.locator(".sh-preview").waitFor();
+        await d.getByLabel("Year taken").fill("1979");
+        await d.getByLabel(/What can we see/).fill("Ogy <crossing> & the road");
+        const submit = button(d,"Publish photo");
+        await submit.click();
+        assert.deepEqual(sent,[]);
+        await d.getByRole("checkbox").check();
+        const posted = page.waitForResponse(r => r.url()===board && r.request().method()==="POST");
+        await submit.click();
+        const response = await posted;
+        assert.equal(response.status(),201);
+        const {id} = await response.json();
+        created.push(id);
+        await d.getByText("Photo published · 1979").waitFor();
+        await button(d,"All photos").click();
+        await d.getByRole("button",{name:/1979.*Ogy/}).waitFor();
+        await button(d,"Close community photos").click();
+        assert.deepEqual(sent,[board]);
+        assert.equal((await fetch(board+"/"+id)).status,200);
+        assert.equal((await fetch(board+"/"+id+"/thumbnail")).status,200);
+        assert.equal((await fetch(board).then(r=>r.json())).items[0].id,id);
+        assert.equal((await fetch(board.replace("/ogy","/lessines")+"/"+id)).status,404);
+
+        const visitor = await browser.newPage(phone);
+        visitor.on("pageerror",e=>errors.push(e.message));
+        visitor.setDefaultTimeout(12000);
+        await open(visitor);
+        const viewer=shutter(visitor), gallery=archive(visitor);
+        const pick=async () => {
+            await button(viewer,"Community photos").click();
+            await gallery.getByRole("button",{name:/1979.*Ogy/}).click();
+        };
+        await pick();
+        await button(gallery,"Compare with the current image").click();
+        await viewer.locator(".sh-live").waitFor();
+        assert.equal(await viewer.locator(".sh-now").innerText(),"1979");
+        assert.equal(await viewer.locator(".sh-past img").evaluate(img=>img.src),original);
+        await button(viewer,"Remove photo").click();
+        await pick();
+        await button(gallery,"Use as the past view").click();
+        assert.equal(await viewer.locator(".sh-past img").evaluate(img=>img.src),board+"/"+id);
+        await button(viewer,"Open camera").click();
+        await button(viewer,"Freeze").click();
+        await button(viewer,"Share this view").click();
+        await gallery.locator(".sh-preview").waitFor();
+        assert.equal(await gallery.getByLabel("Year taken").inputValue(),String(new Date().getFullYear()));
+        await visitor.keyboard.press("Escape");
+        await gallery.waitFor({state:"hidden"});
+        await button(viewer,"Original view").click();
+        assert.equal(await viewer.locator(".sh-past img").evaluate(img=>img.src),original);
+        await pick();
+        await button(gallery,"Report photo").click();
+        await button(gallery,"Send report").click();
+        assert(!review("reports").includes(id));
+        await gallery.getByLabel("Reason").selectOption("privacy");
+        await button(gallery,"Send report").click();
+        await gallery.getByText("Report sent",{exact:true}).waitFor();
+        const queue = review("reports");
+        assert(queue.includes(id) && queue.includes("privacy"));
+        assert(queue.includes("Ogy &lt;crossing&gt; &amp; the road"));
+        assert.equal((await fetch(board+"/"+id)).status,200);
+        review("dismiss",id);
+        assert(!review("reports").includes(id));
+        await button(gallery,"Back to shutter").click();
+        await button(viewer,"Close time shutter").click();
+        await visitor.close();
+        await page.setViewportSize({width:320,height:568});
+        await open(page,"lessines","fr");
+        await button(s,"Photos partagées").click();
+        await d.getByText(/Aucune photo/).waitFor();
+        assert(await d.evaluate(node=>node.scrollWidth<=node.clientWidth));
+        await button(d,"Fermer les photos partagées").click();
+        const pickFile=page.waitForEvent("filechooser");
+        await button(s,"Ajouter une photo").click();
+        await (await pickFile).setFiles(path.join(root,"wwwroot/trails/lessines.jpg"));
+        await d.locator(".sh-preview").waitFor();
+        assert(await d.evaluate(node=>node.scrollWidth<=node.clientWidth));
+        assert.deepEqual(sent,[board]);
+        check();
+        console.log("Opt-in publishing, reporting, isolation, two browsers, both slider views, camera, French and small screens passed.");
+    } finally {
+        for(const id of created) review("remove",id);
+        await browser.close();
+    }
+})().catch(err=>{console.error(err);process.exitCode=1;});

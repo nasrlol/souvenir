@@ -56,10 +56,7 @@
                 </figcaption>
             </figure>
             <div class="archive-links">
-                @if (StationViews.All[Current.Slug].Platform != null)
-                {
-                    <button class="clip" data-panel="Shutter" disabled="@locating" @onclick="() => Open(Panel.Shutter)"><RailIcon Name="camera"/> @T("Then & now", "Hier et aujourd’hui")</button>
-                }
+                <button class="clip" data-panel="Shutter" disabled="@locating" @onclick="() => Open(Panel.Shutter)"><RailIcon Name="camera"/> @T("Then & now", "Hier et aujourd’hui")</button>
                 <button class="clip" data-panel="Films" disabled="@locating" @onclick="() => Open(Panel.Films)"><RailIcon Name="film"/> @T("Film collection", "Les films")</button>
             </div>
             <h2>@HistoryNotes.Titles[stop]</h2>

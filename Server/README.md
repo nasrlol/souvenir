@@ -1,6 +1,6 @@
-# Family card collection
+# Family card collection and Time Shutter
 
-This optional .NET 11 service keeps a small shared card collection for families. The game can run independently.
+This optional .NET 11 service keeps shared family card collections and a moderated photo archive. The game can run independently.
 
 ## Local development
 
@@ -12,7 +12,42 @@ dotnet run --project Server/Family.csproj
 
 The service defaults to `http://localhost:5162`. It allows browser requests from `http://localhost:5161` and `https://localhost:7013` by default, including in Development. Set `FamilyOrigin` to replace this list.
 
-Run `./Server/Test-Family.ps1` in PowerShell 7.3 or later. This builds the Release configuration and runs tests in a temporary folder on a separate port. It checks all eight cards, input validation, browser access, caching, ties, concurrent duplicate awards, room limits, isolation and persistence across restarts.
+Run `./Server/Test-Family.ps1` in PowerShell 7.3 or later. This builds the Release configuration and tests family progress and the photo archive in a temporary folder on a separate port. It checks all eight cards, input validation, browser access, caching, ties, concurrent duplicate awards, room limits, isolation, persistence across restarts, image decoding, metadata removal, publication, reports and removal.
+
+## Community photos
+
+Time Shutter publishes photos immediately. Anyone can see the resized images, year, station and optional caption. Visitors can report photos privately. Reports leave the photo visible until the owner acts. The service sends no email alerts. Check the queue regularly.
+
+On Valencia, run the following in PowerShell to open the report queue locally. The HTML contains thumbnails and report reasons. Keep it private and delete the copy after review.
+
+```powershell
+ssh valencia /srv/souvenir/photos reports > "$env:TEMP\souvenir-reports.html"
+Start-Process "$env:TEMP\souvenir-reports.html"
+```
+
+Replace `PHOTO_ID` with the ID on the review sheet. Choose one action per photo.
+
+- `ssh valencia /srv/souvenir/photos dismiss PHOTO_ID` clears the reports and keeps the photo.
+- `ssh valencia /srv/souvenir/photos remove PHOTO_ID` deletes the photo, thumbnail, caption and associated reports.
+- `ssh valencia /srv/souvenir/photos list` produces an HTML sheet for all photos, including those without reports.
+
+These are local commands on the server. For other installations, set `PhotoData` to the same absolute directory as the service and run `dotnet Family.dll photos reports` or the equivalent action from the published API directory. The default database is `photos/photos.db` under `FamilyData`. Valencia uses `/var/lib/souvenir/photos` outside the web root and deployment directories. Include this database in private backups. There is no automatic expiry. The archive accepts up to 20,000 photos or 2 GiB of encoded images and thumbnails, whichever comes first.
+
+Forward `/photos/` unchanged over HTTPS. Allow GET, POST and OPTIONS, set a 2,064 KiB request limit and rate-limit writes. Valencia allows six writes per minute per IP with short bursts. Leave the existing 2 KiB limit on `/family/`. The Android WebView origin `https://0.0.0.1` is allowed for photos alongside the configured website origins.
+
+- `GET /photos/{station}?page=0` returns up to 24 items in year order, starting with the oldest, and a `more` flag. The four station IDs match the table below.
+- `POST /photos/{station}` takes multipart fields `photo` (JPEG up to 2 MiB, each side 96–1920 pixels), `year` (1800 through the current year), `caption` (optional, 120 characters) and `consent=public`. The client resizes and the server decodes and re-encodes the image without embedded metadata. Success returns 201 with the new item. A duplicate at the same stop returns 409.
+- `GET /photos/{station}/{id}` serves a JPEG. Append `/thumbnail` for the preview.
+- `POST /photos/{station}/{id}/report` accepts JSON such as `{"reason":"privacy"}` and returns 204. Reasons are `privacy`, `rights`, `inappropriate`, `inaccurate` and `other`. Repeat reports update the timestamp for that reason. No reporter name or contact details are collected.
+
+To run the Playwright test, start the web app on localhost port 5161. From the repository root in another terminal, launch the Release API using a disposable archive.
+
+```powershell
+$env:PhotoData = Join-Path $PWD 'bin/shutter-check/photos'
+dotnet run --project Server/Family.csproj -c Release --no-launch-profile --urls http://localhost:5162
+```
+
+With Playwright and Chromium installed, run `node tests/shutter-photos.cjs` from the repository root in a third terminal. It publishes and removes a test photo locally.
 
 ## Client contract
 

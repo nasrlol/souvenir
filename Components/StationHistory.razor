@@ -9,6 +9,10 @@
         {
             <button class="views-camera" @onclick="OnShutter"><RailIcon Name="camera"/>@T("Camera","Caméra")</button>
         }
+        else
+        {
+            <button class="views-camera" @onclick="OnShutter"><RailIcon Name="camera"/>@T("Time shutter","Hier et aujourd’hui")</button>
+        }
     </header>
     @if (Views.HasPanorama || Views.HasModel)
     {

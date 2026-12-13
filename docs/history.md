@@ -35,7 +35,9 @@ The [local street and path layer](../wwwroot/trails/local-streets.json) uses Ope
 
 The [puzzle notes](../Puzzles/README.md) identify details visible in the scans, including the 26 November 1906 postmark on the Ellezelles card. That date belongs to the mailing. The original photograph could predate it. The line continued beyond Ogy, even though its postcard tells everyone to get off. We cannot identify the particular train or establish the writer’s intent.
 
-Gaston is a fictional conductor with a synthetic voice. The cab ride and the three [supplied films](../resources/ai-renders/) are reconstructions. The camera shutter uses the original postcard scans. The railway worker portrait has no confirmed location, date or identity.
+Gaston is a fictional conductor with a synthetic voice. The cab ride and the three [supplied films](../resources/ai-renders/) are reconstructions. The railway worker portrait has no confirmed location, date or identity.
+
+Time Shutter opens with an original postcard scan at Ellezelles, Flobecq and Ogy. At Lessines it uses the earlier blue gateway view credited below. Visitors can compare these images with [community photos](../README.md) at the same stop. Contributors supply the years and captions. These details have not been independently verified.
 
 The [film collection](../Components/StationFilms.razor) associates the Flobecq and Ogy films with their respective chapters. The Flobecq film shows a poster for festivities on 8 June 1882. The railway opening date was 5 June. The Ogy finale pairs its meadow view with the matching film. The montage spans multiple places and is available from the collection. No film in this set has been confirmed for Ellezelles or Lessines.
 

@@ -1,3 +1,5 @@
+import { setupArchive } from "./shutter-photos.js";
+
 // The site coordinates identify the station area. No historical photograph
 // has a surveyed camera pose, so framing remains under the visitor's control.
 const sessions = new WeakMap();
@@ -10,20 +12,25 @@ export function close(root) {
 export function open(root, latitude, longitude) {
     close(root);
     const el = selector => root.querySelector(selector);
-    const frame = el(".sh-frame"), video = el("video"), photo = el("img");
+    const frame = el(".sh-frame"), video = el("video"), photo = el(".sh-past img");
     const past = el(".sh-past");
     const split = el(".sh-split"), range = el(".sh-split input"), zoom = el(".sh-align input");
     const message = el(".sh-message"), camera = el(".sh-camera"), freeze = el(".sh-freeze");
     const gps = el(".sh-gps"), direction = el(".sh-direction");
     const choose = el(".sh-choose"), file = el(".sh-file");
     const thenTag = el(".sh-then"), nowTag = el(".sh-now");
-    const french = document.documentElement.lang.startsWith("fr");
+    const french = root.lang === "fr";
     const t = (en, fr) => french ? fr : en;
     const intro = message.textContent;
     const cameraLabel = camera.textContent, gpsLabel = gps.textContent;
     const liveLabel = nowTag.textContent, freezeLabel = freeze.textContent;
     const events = new AbortController();
     const on = (target, type, fn) => target.addEventListener(type, fn, {signal:events.signal});
+    const selected = el(".sh-selected"), original = el(".sh-original");
+    const baseLabel = thenTag.textContent, sliderLabel = range.getAttribute("aria-label");
+    const zoomLabel = zoom.getAttribute("aria-label");
+    let originalPhoto, localImage, sharedYear;
+    const add = el(".sh-add"), addLabel = add.textContent;
     on(root, "cancel", e => {
         e.preventDefault();
         el("header button").click();
@@ -35,7 +42,7 @@ export function open(root, latitude, longitude) {
         // The prototype places today's view on the left. The slider value is
         // the exposed postcard percentage, increasing from right to left.
         root.style.setProperty("--split",(100 - range.valueAsNumber) + "%");
-        range.setAttribute("aria-valuetext", range.value + t("% postcard", " % de la carte postale"));
+        range.setAttribute("aria-valuetext", range.value + t("% of the past view", " % de la vue du passé"));
         thenTag.hidden = range.valueAsNumber < (french ? 47 : 36);
         nowTag.hidden = range.valueAsNumber > (french ? 69 : 76);
         if (past.inert !== (range.valueAsNumber === 0)) past.inert = range.valueAsNumber === 0;
@@ -121,10 +128,12 @@ export function open(root, latitude, longitude) {
         stream?.getTracks().forEach(track => track.stop());
         stream = video.srcObject = null;
         if (still) {
-            URL.revokeObjectURL(still);
+            if (still.startsWith("blob:")) URL.revokeObjectURL(still);
             video.removeAttribute("poster");
             still = null;
         }
+        localImage = sharedYear = null;
+        add.textContent = addLabel;
         frame.classList.remove("sh-live");
         split.hidden = freeze.hidden = el(".sh-tags").hidden = true;
         opening = false;
@@ -141,9 +150,11 @@ export function open(root, latitude, longitude) {
         camera.textContent = stream ? t("Stop camera", "Arrêter") : t("Remove photo", "Retirer la photo");
         opening = false;
         freeze.textContent = freezeLabel;
-        nowTag.textContent = stream ? liveLabel : "Photo";
-        message.textContent = t("Slide the red handle to reveal the past. Drag the postcard to line it up.",
-            "Faites glisser le bouton rouge pour révéler le passé. Déplacez la carte pour l’aligner.");
+        nowTag.textContent = stream ? liveLabel : sharedYear || "Photo";
+        add.textContent = stream ? t("Share this view", "Partager cette vue")
+            : localImage ? t("Share this photo", "Partager la photo") : addLabel;
+        message.textContent = t("Slide the red handle to compare. Drag the image to line it up.",
+            "Glissez le curseur rouge pour comparer. Déplacez l’image pour l’aligner.");
         reset();
         range.focus({preventScroll:true});
     }
@@ -154,14 +165,19 @@ export function open(root, latitude, longitude) {
         const image = file.files[0];
         file.value = "";
         if (!image) return;
+        await useStill(URL.createObjectURL(image));
+    });
+    async function useStill(src, year) {
         stopCamera();
         const id = request;
-        still = URL.createObjectURL(image);
+        still = src;
         const preview = new Image();
         preview.src = still;
         try {
             await preview.decode();
             if (id !== request) return;
+            if (year) sharedYear = year;
+            else localImage = preview;
             video.poster = still;
             compare();
         } catch {
@@ -170,7 +186,34 @@ export function open(root, latitude, longitude) {
             message.textContent = t("This image could not be opened. Try another photo.",
                 "Impossible d’ouvrir cette image. Essayez une autre photo.");
         }
-    });
+    }
+
+    // Either side can show a contribution. Keep the existing zoom, slider and
+    // camera session when replacing only the historical side.
+    function setReference(item) {
+        if (item) {
+            originalPhoto ??= {src:photo.src, focus:photo.dataset.focus, alt:photo.alt};
+            const label = item.year + " · " + (item.caption || t("Community photo", "Photo partagée"));
+            el(".sh-selected span").textContent = label;
+            photo.alt = label;
+            photo.dataset.focus = "50";
+            photo.src = item.src;
+        } else {
+            photo.alt = originalPhoto.alt;
+            photo.dataset.focus = originalPhoto.focus;
+            photo.src = originalPhoto.src;
+            originalPhoto = null;
+        }
+        original.hidden = !!item;
+        selected.hidden = !item;
+        thenTag.textContent = item ? item.year : baseLabel;
+        range.setAttribute("aria-label", item ? t("Reveal photo", "Révéler la photo") : sliderLabel);
+        zoom.setAttribute("aria-label", item ? t("Photo zoom", "Zoom sur la photo") : zoomLabel);
+        reset();
+    }
+    on(el(".sh-selected button"), "click", () => { setReference(null); add.focus(); });
+    setupArchive(root, events.signal, t, () => stream ? video : localImage,
+        setReference, item => useStill(item.src, item.year));
     on(camera, "click", async () => {
         if (opening || stream || still) return stopCamera();
         if (!navigator.mediaDevices?.getUserMedia) {

@@ -19,7 +19,7 @@ $cards = 'ellezelles', 'flobecq', 'ogy', 'junction', 'square', 'timetable', 'cro
 function Start-FamilyTestServer {
     $assembly = Join-Path $PSScriptRoot 'bin/Release/net11.0/Family.dll'
     $origins = 'http://localhost:5161,https://game.example.org'
-    $process = Start-Process dotnet -ArgumentList "`"$assembly`" --urls $url --FamilyData `"$dir`" --FamilyOrigin $origins" -PassThru -WindowStyle Hidden
+    $process = Start-Process dotnet -ArgumentList "`"$assembly`" --urls $url --FamilyData `"$dir`" --PhotoData `"$dir/photos`" --FamilyOrigin $origins" -PassThru -WindowStyle Hidden
     for ($i=0; $i -lt 50; $i++) {
         if ($process.HasExited) { throw 'API failed to launch' }
         try {
@@ -91,6 +91,7 @@ try {
     if ($board.Count -ne 64 -or $board[0].player -ne $first -or $board[1].player -ne $second -or
         (Compare-Object $cards $board[0].cards)) { throw 'Complete collection or tie error' }
     'Family service checks passed for all eight cards, concurrent ties, room limits, privacy and persistence'
+    & "$PSScriptRoot/Test-PhotoArchive.ps1" -Url $url -Directory "$dir/photos"
 }
 finally {
     if ($server -and !$server.HasExited) {
@@ -101,6 +102,12 @@ finally {
     foreach ($file in "$room.json", "$room.json.tmp") {
         $path = Join-Path $dir $file
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
+    }
+    if (Test-Path -LiteralPath "$dir/photos") {
+        foreach ($name in 'photos.db','photos.db-journal','photos.db-shm','photos.db-wal') {
+            [IO.File]::Delete((Join-Path "$dir/photos" $name))
+        }
+        [IO.Directory]::Delete("$dir/photos")
     }
     [IO.Directory]::Delete($dir)
 }

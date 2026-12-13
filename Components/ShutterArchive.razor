@@ -1,0 +1,66 @@
+<dialog class="sh-archive" aria-labelledby="archive-heading">
+    <div class="sh-top">
+        <div>
+            <small>@StationName · L87</small>
+            <h3 id="archive-heading" tabindex="-1">@T("Community photos", "Photos partagées")</h3>
+        </div>
+        <button type="button" class="sh-dismiss" aria-label="@T("Close community photos", "Fermer les photos partagées")">×</button>
+    </div>
+    <div class="sh-library">
+        <p>@T("Pick a year to see this stretch of the line through another visitor’s eyes.",
+            "Choisissez une année pour découvrir ce lieu à travers les yeux d’un autre visiteur.")</p>
+        <div class="sh-grid"></div>
+        <button class="sh-more" type="button" hidden>@T("More photos", "Autres photos")</button>
+        <button class="sh-retry" type="button" hidden>@T("Try again", "Réessayer")</button>
+        <button class="sh-contribute sh-primary" type="button">@T("Add a photo", "Ajouter une photo")</button>
+    </div>
+    <div class="sh-detail" hidden>
+        <img alt="" />
+        <p></p>
+        <button type="button" class="sh-reference sh-primary">@T("Use as the past view", "Utiliser comme vue du passé")</button>
+        <button type="button" class="sh-compare">@T("Compare with the current image", "Comparer avec l’image affichée")</button>
+        <button type="button" class="sh-return">@T("All photos", "Toutes les photos")</button>
+        <button type="button" class="sh-report">@T("Report photo", "Signaler la photo")</button>
+    </div>
+    <form class="sh-report-form" hidden>
+        <p>@T("Your report goes privately to the site owner. The photo stays visible during review.",
+            "Votre signalement est transmis en privé au responsable du site. La photo reste visible pendant la vérification.")</p>
+        <label>@T("Reason", "Motif")
+            <select name="reason" required>
+                <option value="">@T("Choose a reason", "Choisissez un motif")</option>
+                <option value="privacy">@T("Privacy or personal details", "Vie privée ou données personnelles")</option>
+                <option value="rights">@T("Photo shared without permission", "Photo publiée sans autorisation")</option>
+                <option value="inappropriate">@T("Inappropriate content or spam", "Contenu inapproprié ou indésirable")</option>
+                <option value="inaccurate">@T("Wrong place, year or caption", "Lieu, année ou légende incorrects")</option>
+                <option value="other">@T("Other", "Autre")</option>
+            </select>
+        </label>
+        <button class="sh-primary" type="submit">@T("Send report", "Envoyer le signalement")</button>
+        <button type="button" class="sh-cancel">@T("Cancel", "Annuler")</button>
+    </form>
+    <form class="sh-submit" hidden>
+        <p>@T($"Share a view of the road or station at {StationName}.", $"Partagez une vue du chemin ou de la gare à {StationName}.")</p>
+        <img class="sh-preview" alt="@T("Photo to submit", "Photo à envoyer")" hidden />
+        <button type="button" class="sh-pick">@T("Choose a photo", "Choisir une photo")</button>
+        <input type="file" class="sh-upload-file" accept="image/jpeg,image/png,image/webp" hidden />
+        <label>@T("Year taken", "Année de prise de vue")
+            <input name="year" type="number" inputmode="numeric" min="1800" max="@DateTime.UtcNow.Year" placeholder="@T("e.g. 1975", "Ex. 1975")" required />
+        </label>
+        <label>@T("What can we see? (optional)", "Que voit-on ? (facultatif)")
+            <input name="caption" maxlength="120" type="text" placeholder="@T("e.g. The old crossing", "Ex. L’ancien passage à niveau")" />
+        </label>
+        <p>@T("This photo will be public immediately. We remove photo metadata. Leave out personal details, faces and licence plates.",
+            "Cette photo sera publique dès l’envoi. Les métadonnées sont supprimées. Évitez les informations personnelles, les visages et les plaques.")</p>
+        <label class="sh-consent"><input name="consent" type="checkbox" required />
+            @T("I have permission to share this photo and agree to its public display with the year, place and caption.",
+                "J’ai le droit de partager cette photo et j’accepte sa publication avec l’année, le lieu et la légende.")
+        </label>
+        <button class="sh-send sh-primary" type="submit" disabled>@T("Publish photo", "Publier la photo")</button>
+    </form>
+    <p class="sh-feedback" role="status" tabindex="-1"></p>
+    <button class="sh-done sh-primary" type="button" hidden>@T("Back to shutter", "Retour au volet du temps")</button>
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public string StationName { get; set; } = "";
+}

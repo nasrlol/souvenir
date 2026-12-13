@@ -4,6 +4,8 @@ This .NET MAUI Blazor Hybrid host links the web game’s Razor pages, puzzles, G
 
 Single-device profiles and progress stay in the app’s local WebView storage. For family sync, enter the reachable HTTPS address of the family server in the app. Include the [Blazor WebView origin](https://learn.microsoft.com/en-us/dotnet/maui/user-interface/controls/blazorwebview#host-content-using-the-legacy-behavior) `https://0.0.0.1` in the server’s `FamilyOrigin` setting. See [the server guide](../Server/README.md) for deployment details.
 
+The Time Shutter uses the `photo-api` address in `wwwroot/index.html` for community photos. It defaults to `https://ctx.nsrddyn.com`. Local comparisons and GPS remain on the device. Only explicit submissions send a resized image, stop, year, optional caption and permission to publish.
+
 ## Build from this directory
 
 Use .NET 11, the `maui-android` workload, OpenJDK 25 and the Android SDK with API 37, build tools and platform tools. Review and accept the applicable Android SDK terms in SDK Manager before installing those packages. Set `ANDROID_HOME` and `JAVA_HOME` to the SDK and JDK directories.
