@@ -12,10 +12,11 @@ async function selectLine(page) {
     assert.equal(await page.locator(".lines").evaluate(s => s.scrollWidth > s.clientWidth), false);
     await page.locator(".route-card").nth(1).click();
     assert.match(await page.locator(".guide a").getAttribute("href"), /ligne-86.html$/);
-    await page.keyboard.press("Escape");
+    await page.locator(".lines .return").click();
     await page.locator(".recommended").click();
-    await click(page, "Lessines → Ellezelles");
-    assert.deepEqual(await page.locator(".route-stops button").allTextContents(), ["Lessines","Ogy","Flobecq","Ellezelles"]);
+    assert.match(await page.locator(".summary").innerText(), /13,2 km [(]≈ 3 h à pied[)]/);
+    assert.equal(await page.locator(".direction,.route-stops").count(),0);
+    await page.locator(".walk-map canvas").waitFor();
     await click(page, "En famille");
     const family = page.locator("dialog.family");
     const name = family.getByLabel("Pseudo", { exact: true });
@@ -32,7 +33,7 @@ async function selectLine(page) {
 
 async function manual(page) {
     const panel = page.locator(".driver-panel");
-    await panel.getByRole("heading", {name:"Lessines → Ogy"}).waitFor();
+    await panel.getByRole("heading", {name:"Ellezelles → Flobecq"}).waitFor();
     assert.equal(await page.locator(".film-suggestion").count(), 0);
     const throttle = button(panel, "60 km/h");
     const atRest = await throttle.boundingBox();
@@ -50,12 +51,12 @@ async function manual(page) {
     await click(page, "Carte");
     await page.locator(".atlas.overview").waitFor();
     await click(page, "Cabine");
-    await panel.getByRole("heading", {name:"Ogy → Flobecq"}).waitFor({timeout:26000});
+    await panel.getByRole("heading", {name:"Flobecq → Ogy"}).waitFor({timeout:26000});
     assert.equal(parseInt(await panel.locator(".speed").innerText()), 0);
     assert.equal(await panel.locator(".brake").getAttribute("aria-pressed"), "true");
     assert.equal(await page.evaluate(() => window.gpsStarts), 0);
-    await click(page, "Voir le film Gare d’Ogy, 32 secondes");
-    await page.locator(".cinema h1").getByText("Gare d’Ogy").waitFor();
+    await click(page, "Voir le film Gare de Flobecq, 36 secondes");
+    await page.locator(".cinema h1").getByText("Gare de Flobecq").waitFor();
     await click(page, "← Retour");
     assert.equal(await page.locator(".film-suggestion").count(), 0);
     assert.equal(await panel.locator(".brake").getAttribute("aria-pressed"), "true");
@@ -63,10 +64,10 @@ async function manual(page) {
     await page.locator(".turn .who").getByText("Noémie").waitFor();
     await page.locator(".turn .pass").click();
     await page.locator(".turn .who").getByText("Jules").waitFor();
-    await page.locator(".place h1").getByText("Ogy").waitFor();
+    await page.locator(".place h1").getByText("Flobecq").waitFor();
     await button(page,"Cachets · 0/8").waitFor();
     await click(page,"Conduite manuelle");
-    await panel.getByRole("heading", {name:"Ogy → Flobecq"}).waitFor();
+    await panel.getByRole("heading", {name:"Flobecq → Ogy"}).waitFor();
     await click(page,"Quitter la démo");
     await click(page,"Jouer →");
     await page.locator(".pz-title").waitFor();
@@ -102,7 +103,7 @@ async function manual(page) {
         assert(Math.abs((await throttle.boundingBox()).y - before.y) <= 2, "Film strip shifted the throttle");
         assert.equal(await page.evaluate(() => window.gpsStarts), 0);
         assert.deepEqual(errors, []);
-        console.log("Line cards, two players, reverse driving, braking, station arrival and direct demo passed.");
+        console.log("Line cards, two players, Ellezelles departure, braking, station arrival and direct demo passed.");
     } catch (e) {
         console.error(errors, await page.locator("body").ariaSnapshot());
         throw e;

@@ -10,7 +10,7 @@ Run the Blazor WebAssembly app from the repository root with the .NET 11 SDK.
 dotnet run --launch-profile http
 ```
 
-Open the line picker in [French](http://localhost:5161/) or [English](http://localhost:5161/?lang=en). Choose **L87**, pick a direction and starting station, then tap **Board at**. The four other lines offer RAVeL route guides.
+Open the line picker in [French](http://localhost:5161/) or [English](http://localhost:5161/?lang=en). Choose **L87** to see the route and board at Ellezelles. The 13.2 km walk takes about 3 hours at 4.4 km/h before stops. **Locate me** requests one GPS fix to show your position on the offline map. The four other lines offer RAVeL route guides.
 
 | Try it locally | What opens |
 | --- | --- |

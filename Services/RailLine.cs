@@ -5,9 +5,9 @@ public sealed record RailLine(string Id, string Name, string Length, string Dash
 {
     public bool Playable => Id == "L87";
     public string Guide => $"https://ravel.wallonie.be/home/itineraires/local/{GuidePath}.html";
-    public string Subtitle => Language.T(Length.Replace(',', '.'), Length) + " km · " + (Playable
-        ? Language.T("4 stops · 8 stamps", "4 arrêts · 8 cachets")
-        : Language.T("Route guide", "Fiche parcours"));
+    public string Subtitle => Language.T(Length.Replace(',', '.'), Length) + " km" + (Playable
+        ? Language.T(" (≈ 3 h on foot) · 4 stops · 8 stamps", " (≈ 3 h à pied) · 4 arrêts · 8 cachets")
+        : Language.T(" · Route guide", " · Fiche parcours"));
 
     // Artwork and ticket borders from the LLDS prototype. Distances describe
     // the linked RAVeL sections. L87 uses the length of our playable GPX.
