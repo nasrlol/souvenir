@@ -1,0 +1,470 @@
+// Les lignes du souvenir : 3D (isometric) stations + train marker for a MapLibre map.
+// Dependency free ES module. Needs a maplibre-gl Map instance and the maplibregl global
+// (or pass { maplibregl } in the options).
+//
+//   import { addStations, addTrainMarker } from './stations.js';
+//   const st = addStations(map, stops, { currentId, nextId, visitedIds, player, route, onSelect });
+//   st.update({ currentId, nextId, visitedIds, player });
+//   const train = addTrainMarker(map, { lng, lat, bearing });
+//   train.setPosition({ lng, lat }, bearing); train.setAccuracy(25);
+//
+// stops: [{ id, name, lat, lng, order, side?: 'left' | 'right' }]
+
+const CSS = `
+.lds-st{position:relative;width:0;height:0;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
+.lds-st__pin{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#fffdf2;border:3px solid #1f2d3d;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.lds-st__body{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .25s ease}
+.lds-st__sprite{position:absolute;display:block;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 3px 3px rgba(0,0,0,.28));transition:filter .3s,opacity .3s}
+.lds-st__label{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;background:#1f2d3d;color:#fffdf2;
+  font:700 13px/1.15 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:5px 10px 6px;border-radius:9px;
+  box-shadow:0 2px 6px rgba(0,0,0,.28);border:2px solid #fffdf2;pointer-events:none;transition:opacity .2s}
+.lds-st__label small{display:block;font-weight:700;font-size:11px;color:#f6b54a;margin-top:1px}
+.lds-st__label:after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-5px;border:5px solid transparent;border-top-color:#1f2d3d;border-bottom:0}
+.lds-st__stamp{position:absolute;width:30px;height:30px;transform:rotate(-14deg) scale(0);transition:transform .45s cubic-bezier(.3,1.6,.5,1);pointer-events:none}
+.lds-st__ring{position:absolute;left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid #E42127;opacity:0;pointer-events:none}
+.lds-st__smoke{position:absolute;pointer-events:none;opacity:0}
+.lds-st__smoke i{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;opacity:0}
+/* states */
+.lds-st--locked .lds-st__sprite{filter:grayscale(.9) brightness(1.08) drop-shadow(0 2px 2px rgba(0,0,0,.12));opacity:.72}
+.lds-st--locked .lds-st__label{background:#fffdf2;color:#5b5a4a;border-color:#c9c3a4}
+.lds-st--locked .lds-st__label:after{border-top-color:#fffdf2}
+.lds-st--locked .lds-st__label small{color:#77732F}
+.lds-st--locked .lds-st__pin{border-color:#9a957a}
+.lds-st--next .lds-st__label{background:#E42127}
+.lds-st--next .lds-st__label:after{border-top-color:#E42127}
+.lds-st--next .lds-st__label small{color:#fffdf2}
+.lds-st--next .lds-st__sprite{animation:lds-bob 1.8s ease-in-out infinite}
+.lds-st--current .lds-st__ring{animation:lds-ring 2s ease-out infinite}
+.lds-st--current .lds-st__pin{border-color:#E42127}
+.lds-st--current .lds-st__smoke{opacity:1}
+.lds-st--current .lds-st__smoke i{animation:lds-smoke 2.4s ease-out infinite}
+.lds-st--current .lds-st__smoke i:nth-child(2){animation-delay:.8s}
+.lds-st--current .lds-st__smoke i:nth-child(3){animation-delay:1.6s}
+.lds-st--visited .lds-st__stamp{transform:rotate(-14deg) scale(1)}
+.lds-st--hidelabel .lds-st__label{opacity:0}
+.lds-st:focus-visible .lds-st__label{box-shadow:0 0 0 3px #f6b54a}
+.lds-st:active .lds-st__body{transform:scale(var(--s)) translateY(2px)}
+@keyframes lds-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes lds-ring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+@keyframes lds-smoke{0%{transform:translate(0,0) scale(.5);opacity:.85}100%{transform:translate(10px,-34px) scale(2.2);opacity:0}}
+/* train */
+.lds-train{position:relative;width:0;height:0;pointer-events:none}
+.lds-train__acc{position:absolute;border-radius:50%;background:rgba(31,45,61,.10);border:1.5px solid rgba(31,45,61,.35);transform:translate(-50%,-50%);transition:width .4s,height .4s}
+.lds-train__pulse{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;border:2px solid rgba(31,45,61,.5);animation:lds-pulse 2.2s ease-out infinite}
+.lds-train__cone{position:absolute;left:0;top:0;width:0;height:0}
+.lds-train__cone svg{position:absolute;left:-12px;top:-40px}
+.lds-train__dot{position:absolute;left:-21px;top:-21px;width:42px;height:42px;border-radius:50%;background:#1f2d3d;border:3px solid #fffdf2;box-sizing:border-box;
+  box-shadow:0 3px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
+@keyframes lds-pulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
+@media (prefers-reduced-motion: reduce){.lds-st *,.lds-train *{animation:none!important}}
+`;
+
+let cssDone = false;
+function injectCss() {
+  if (cssDone || typeof document === 'undefined') return;
+  const s = document.createElement('style');
+  s.id = 'lds-stations-css';
+  s.textContent = CSS;
+  document.head.appendChild(s);
+  cssDone = true;
+}
+
+// ---------- geometry helpers ----------
+const R = 6371008.8;
+const rad = d => d * Math.PI / 180;
+export function haversine(a, b) {
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// Distance along a LineString (coords [[lng,lat],...]) from its start to the closest point to p.
+function alongLine(coords, p) {
+  const kx = Math.cos(rad(p.lat)) * R * Math.PI / 180, ky = R * Math.PI / 180;
+  let best = Infinity, bestAlong = 0, acc = 0;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const ax = coords[i][0] * kx, ay = coords[i][1] * ky, bx = coords[i + 1][0] * kx, by = coords[i + 1][1] * ky;
+    const px = p.lng * kx, py = p.lat * ky;
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy, len = Math.sqrt(len2);
+    let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const qx = ax + t * dx, qy = ay + t * dy, d = Math.hypot(px - qx, py - qy);
+    if (d < best) { best = d; bestAlong = acc + t * len; }
+    acc += len;
+  }
+  return bestAlong;
+}
+function routeCoords(route) {
+  if (!route) return null;
+  const g = route.type === 'FeatureCollection' ? route.features[0]?.geometry
+    : route.type === 'Feature' ? route.geometry : route;
+  if (!g) return null;
+  if (g.type === 'LineString') return g.coordinates;
+  if (g.type === 'MultiLineString') return g.coordinates.flat();
+  return null;
+}
+export function formatDistance(m) {
+  if (m == null || !isFinite(m)) return '';
+  if (m < 950) return `${Math.max(10, Math.round(m / 10) * 10)} m`;
+  return `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
+// ---------- isometric station art ----------
+const C = Math.cos(Math.PI / 6), S = 0.5;
+const iso = (x, y, z) => [(x - y) * C, (x + y) * S - z];
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(f < 1 ? v * f : v + (255 - v) * (f - 1)))));
+  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function hash(str) { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+const PALETTES = [
+  { brick: '#b4472f', roof: '#3d4654', canopy: '#2f5d50' },
+  { brick: '#a63e2b', roof: '#4a3f3a', canopy: '#7a2e2a' },
+  { brick: '#c0593a', roof: '#3b4756', canopy: '#2f4f6a' },
+  { brick: '#9f4a33', roof: '#53463f', canopy: '#3f5f3a' },
+];
+
+function buildStationSvg(seed) {
+  const pal = PALETTES[seed % PALETTES.length];
+  const tall = (seed >> 3) % 3 === 0;           // some stations get an extra half storey
+  const wallTop = tall ? 34 : 30;
+  const out = [];
+  const pts = [];
+  const poly = (p, fill, extra = '') => {
+    const xy = p.map(q => iso(...q));
+    xy.forEach(v => pts.push(v));
+    out.push(`<polygon points="${xy.map(v => v[0].toFixed(1) + ',' + v[1].toFixed(1)).join(' ')}" fill="${fill}" ${extra}/>`);
+  };
+  const line = (a, b, stroke, w = 0.6, extra = '') => {
+    const p = iso(...a), q = iso(...b);
+    out.push(`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="${stroke}" stroke-width="${w}" ${extra}/>`);
+  };
+  const box = (x1, x2, y1, y2, z1, z2, top, left, right) => {
+    poly([[x1, y1, z2], [x2, y1, z2], [x2, y2, z2], [x1, y2, z2]], top);
+    poly([[x1, y2, z1], [x2, y2, z1], [x2, y2, z2], [x1, y2, z2]], left);   // +y face (front left)
+    poly([[x2, y1, z1], [x2, y2, z1], [x2, y2, z2], [x2, y1, z2]], right);  // +x face (front right)
+  };
+  // window on the +y face (arched)
+  const winY = (y, xa, xb, za, zb, frame = '#efe3c8', glass = '#2b3440') => {
+    poly([[xa - .6, y, za - .6], [xb + .6, y, za - .6], [xb + .6, y, zb], [(xa + xb) / 2, y, zb + 1.8], [xa - .6, y, zb]], frame);
+    poly([[xa, y, za], [xb, y, za], [xb, y, zb - .3], [(xa + xb) / 2, y, zb + 1.1], [xa, y, zb - .3]], glass);
+  };
+  const winX = (x, ya, yb, za, zb, frame = '#e2d5b8', glass = '#222a34') => {
+    poly([[x, ya - .6, za - .6], [x, yb + .6, za - .6], [x, yb + .6, zb], [x, (ya + yb) / 2, zb + 1.8], [x, ya - .6, zb]], frame);
+    poly([[x, ya, za], [x, yb, za], [x, yb, zb - .3], [x, (ya + yb) / 2, zb + 1.1], [x, ya, zb - .3]], glass);
+  };
+
+  const brick = pal.brick, brickL = brick, brickR = shade(brick, .78), stone = '#efe3c8', stoneR = '#d6c8a8';
+
+  // ground shadow + platform
+  poly([[3, 3, 0], [79, 3, 0], [79, 40, 0], [3, 40, 0]], 'rgba(30,40,30,.16)');
+  box(0, 76, 0, 37, 0, 3, '#e8dec2', '#cbbd97', '#b9ab86');
+  poly([[0, 34, 3], [76, 34, 3], [76, 35.2, 3], [0, 35.2, 3]], '#e9c341'); // safety line
+  // paving joints
+  for (let x = 8; x < 76; x += 8) line([x, 0, 3], [x, 37, 3], 'rgba(120,100,60,.18)', .5);
+
+  // tree behind (back left)
+  const t = iso(5, 6, 3);
+  out.push(`<line x1="${t[0]}" y1="${t[1]}" x2="${t[0]}" y2="${t[1] - 12}" stroke="#6b4a2e" stroke-width="2"/>`);
+  out.push(`<circle cx="${t[0] - 1}" cy="${t[1] - 18}" r="8" fill="#4f8a3c"/><circle cx="${t[0] + 3}" cy="${t[1] - 21}" r="6" fill="#6aa84f"/><circle cx="${t[0] - 4}" cy="${t[1] - 22}" r="4" fill="#7dbb5c"/>`);
+  pts.push([t[0] - 10, t[1] - 30]);
+
+  // ---- main building ----
+  const mx1 = 16, mx2 = 46, my1 = 6, my2 = 22;
+  box(mx1, mx2, my1, my2, 3, wallTop, brick, brickL, brickR);
+  // mortar lines
+  for (let z = 6; z < wallTop; z += 3) {
+    line([mx1, my2, z], [mx2, my2, z], 'rgba(60,20,10,.13)', .5);
+    line([mx2, my1, z], [mx2, my2, z], 'rgba(60,20,10,.13)', .5);
+  }
+  // plinth + stone band + corner quoins
+  poly([[mx1, my2, 3], [mx2, my2, 3], [mx2, my2, 5], [mx1, my2, 5]], '#8c8577');
+  poly([[mx2, my1, 3], [mx2, my2, 3], [mx2, my2, 5], [mx2, my1, 5]], '#77705f');
+  const band = 17.5;
+  poly([[mx1, my2, band], [mx2, my2, band], [mx2, my2, band + 1.6], [mx1, my2, band + 1.6]], stone);
+  poly([[mx2, my1, band], [mx2, my2, band], [mx2, my2, band + 1.6], [mx2, my1, band + 1.6]], stoneR);
+  for (let z = 5; z < wallTop - 1; z += 4) {
+    poly([[mx2 - 1.6, my2, z], [mx2, my2, z], [mx2, my2, z + 2], [mx2 - 1.6, my2, z + 2]], stone);
+    poly([[mx1, my2, z + 2], [mx1 + 1.6, my2, z + 2], [mx1 + 1.6, my2, z + 4], [mx1, my2, z + 4]], stone);
+  }
+  // windows front (two floors) + door
+  const upZ1 = 21, upZ2 = wallTop - 4;
+  [19.5, 26, 34, 40.5].forEach(x => winY(my2, x, x + 3.4, upZ1, upZ2));
+  [19.5, 40.5].forEach(x => winY(my2, x, x + 3.4, 6.5, 14));
+  winY(my2, 28.5, 33.5, 3, 14.5, stone, '#5a3524');
+  // side windows on +x face, upper floor
+  [9.5, 16].forEach(y => winX(mx2, y, y + 3, upZ1, upZ2));
+
+  // gable roof, ridge along x, gable end visible on +x
+  const ez = wallTop, rz = wallTop + 14, ry = (my1 + my2) / 2;
+  const roof = pal.roof, roofF = shade(roof, 1.18), roofB = shade(roof, .9);
+  poly([[mx1 - 2, my1 - 2, ez], [mx2 + 2, my1 - 2, ez], [mx2 + 2, ry, rz], [mx1 - 2, ry, rz]], roofB);
+  poly([[mx2, my1, ez], [mx2, my2, ez], [mx2, ry, rz - 1.5]], brickR); // gable wall
+  // oculus in gable
+  const oc = [];
+  for (let a = 0; a < 16; a++) { const th = a / 16 * Math.PI * 2; oc.push([mx2, ry + 2.6 * Math.cos(th), ez + 4.6 + 2.6 * Math.sin(th)]); }
+  poly(oc, stone);
+  poly(oc.map(([x, y, z]) => [x, ry + (y - ry) * .62, ez + 4.6 + (z - ez - 4.6) * .62]), '#2b3440');
+  poly([[mx1 - 2, my2 + 2, ez], [mx2 + 2, my2 + 2, ez], [mx2 + 2, ry, rz], [mx1 - 2, ry, rz]], roofF);
+  // roof tiles lines
+  for (let k = 1; k < 4; k++) {
+    const f = k / 4;
+    line([mx1 - 2, my2 + 2 - f * (my2 + 2 - ry), ez + f * 14], [mx2 + 2, my2 + 2 - f * (my2 + 2 - ry), ez + f * 14], 'rgba(0,0,0,.14)', .5);
+  }
+  poly([[mx2 + 2, my2 + 2, ez], [mx2 + 2, my2 + 2, ez - 1], [mx2 + 2, ry, rz - 1], [mx2 + 2, ry, rz]], shade(roof, .7)); // barge board
+  // chimneys
+  box(21, 24, ry - 1.5, ry + 1.5, rz - 4, rz + 4, '#7d3524', brick, brickR);
+  const chimTop = iso(39.5, ry, rz + 4);
+  box(38, 41, ry - 1.5, ry + 1.5, rz - 4, rz + 4, '#7d3524', brick, brickR);
+
+  // ---- wing (single storey, hip roof) ----
+  const wx1 = 46, wx2 = 66, wy1 = 9, wy2 = 21, wz = 20;
+  box(wx1, wx2, wy1, wy2, 3, wz, brick, brickL, brickR);
+  for (let z = 6; z < wz; z += 3) { line([wx1, wy2, z], [wx2, wy2, z], 'rgba(60,20,10,.13)', .5); line([wx2, wy1, z], [wx2, wy2, z], 'rgba(60,20,10,.13)', .5); }
+  poly([[wx1, wy2, 3], [wx2, wy2, 3], [wx2, wy2, 5], [wx1, wy2, 5]], '#8c8577');
+  poly([[wx2, wy1, 3], [wx2, wy2, 3], [wx2, wy2, 5], [wx2, wy1, 5]], '#77705f');
+  [49.5, 55, 60.5].forEach(x => winY(wy2, x, x + 3, 7, 14.5));
+  winX(wx2, 13.5, 16.5, 7, 14.5);
+  const wr = 28, wry = (wy1 + wy2) / 2;
+  poly([[wx1 - 1, wy1 - 2, wz], [wx2 + 1, wy1 - 2, wz], [wx2 - 5, wry, wr], [wx1 + 4, wry, wr]], roofB);
+  poly([[wx2 + 1, wy1 - 2, wz], [wx2 + 1, wy2 + 2, wz], [wx2 - 5, wry, wr]], shade(roof, .95));
+  poly([[wx1 - 1, wy2 + 2, wz], [wx2 + 1, wy2 + 2, wz], [wx2 - 5, wry, wr], [wx1 + 4, wry, wr]], roofF);
+
+  // ---- platform canopy (marquise) ----
+  const cz = 18.5;
+  [17, 31, 45, 59, 71].forEach(x => line([x, 31.5, 3], [x, 31.5, cz], '#2c2c2c', 1.1));
+  poly([[13, 23, cz + 2], [74, 23, cz + 2], [74, 33, cz], [13, 33, cz]], pal.canopy);
+  // valance with scallops on the front edge
+  const val = [];
+  val.push([13, 33, cz]); val.push([74, 33, cz]);
+  for (let x = 74; x >= 13; x -= 2.5) { val.push([x, 33, cz - 1.6]); val.push([x - 1.25, 33, cz - 2.6]); }
+  val.push([13, 33, cz - 1.6]);
+  poly(val, '#fffdf2');
+  poly([[74, 23, cz + 2], [74, 33, cz], [74, 33, cz - 1.6], [74, 23, cz + .4]], shade(pal.canopy, .7));
+  // stripes on canopy
+  for (let x = 16; x < 74; x += 6) line([x, 23.3, cz + 1.95], [x, 32.7, cz + .05], 'rgba(255,253,242,.35)', 1.2);
+  // name board on canopy
+  poly([[32, 33.05, cz + .3], [54, 33.05, cz + .3], [54, 33.05, cz + 4.5], [32, 33.05, cz + 4.5]], '#1f2d3d');
+  poly([[33, 33.1, cz + 1.2], [53, 33.1, cz + 1.2], [53, 33.1, cz + 3.6], [33, 33.1, cz + 3.6]], 'none', 'stroke="#efe3c8" stroke-width=".5"');
+  // bench + lamp post on platform
+  box(5, 12, 27, 29, 3, 5.5, '#7a5634', '#6b4a2e', '#5a3d25');
+  line([71.5, 6, 3], [71.5, 6, 22], '#2c2c2c', 1);
+  const lamp = iso(71.5, 6, 23.5);
+  out.push(`<circle cx="${lamp[0].toFixed(1)}" cy="${lamp[1].toFixed(1)}" r="2" fill="#f6d77a" stroke="#2c2c2c" stroke-width=".7"/>`);
+
+  // bounds
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  pts.forEach(([x, y]) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); });
+  minX -= 2; minY -= 2; maxX += 2; maxY += 2;
+  const anchor = iso(0, 37, 0);          // front-left corner of the platform: sits next to the track
+  return {
+    body: out.join(''),
+    vb: [minX, minY, maxX - minX, maxY - minY],
+    anchor: [anchor[0] - minX, anchor[1] - minY],
+    chimney: [chimTop[0] - minX, chimTop[1] - minY],
+    roofTop: [iso(31, ry, rz)[0] - minX, 0],
+  };
+}
+
+const STAMP_SVG = `<svg viewBox="0 0 30 30" width="30" height="30"><circle cx="15" cy="15" r="13.5" fill="#E42127" stroke="#fffdf2" stroke-width="2"/>
+<circle cx="15" cy="15" r="10" fill="none" stroke="#fffdf2" stroke-width="1" stroke-dasharray="2 1.6"/>
+<path d="M9.5 15.5l3.6 3.6 7.4-8" fill="none" stroke="#fffdf2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+// ---------- stations ----------
+const SCALE = 1.0;           // art px -> css px at zoom 15
+function zoomScale(z) { return Math.max(0.38, Math.min(1.25, Math.pow(2, (z - 15) * 0.42))); }
+
+function pointAlong(coords, dist) {
+  let acc = 0;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const a = { lng: coords[i][0], lat: coords[i][1] }, b = { lng: coords[i + 1][0], lat: coords[i + 1][1] };
+    const d = haversine(a, b);
+    if (acc + d >= dist && d > 0) { const t = (dist - acc) / d; return [a.lng + (b.lng - a.lng) * t, a.lat + (b.lat - a.lat) * t]; }
+    acc += d;
+  }
+  return coords[coords.length - 1];
+}
+
+// Place the sprite above the pin, on the right (or mirrored on the left), so it never covers the track.
+function layout(it, side) {
+  if (it.side === side) return;
+  it.side = side;
+  const { art, w, h, el } = it, mirror = side === 'left', gap = 7;
+  const left = mirror ? -gap - w : gap, top = -h - 3;
+  const cx = left + w / 2;
+  const sprite = el.querySelector('.lds-st__sprite');
+  Object.assign(sprite.style, { left: left + 'px', top: top + 'px', transform: mirror ? 'scaleX(-1)' : '' });
+  const ax = mirror ? left + w - art.anchor[0] * SCALE : left + art.anchor[0] * SCALE;
+  const chimX = mirror ? left + w - art.chimney[0] * SCALE : left + art.chimney[0] * SCALE;
+  Object.assign(el.querySelector('.lds-st__smoke').style, { left: (chimX - 4) + 'px', top: (top + art.chimney[1] * SCALE - 8) + 'px' });
+  Object.assign(el.querySelector('.lds-st__stamp').style, { left: (mirror ? left - 2 : left + w - 28) + 'px', top: (top + 2) + 'px' });
+  Object.assign(el.querySelector('.lds-st__label').style, { left: cx + 'px', top: (top + 4) + 'px' });
+  void ax;
+}
+
+export function addStations(map, stops, opts = {}) {
+  injectCss();
+  const ml = opts.maplibregl || (typeof window !== 'undefined' && window.maplibregl);
+  if (!ml) throw new Error('addStations: maplibregl not found, pass { maplibregl }');
+  let state = { currentId: null, nextId: null, visitedIds: [], player: null, ...opts };
+  const coords = routeCoords(opts.route);
+  const sorted = [...stops].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const items = sorted.map((stop, i) => {
+    const art = buildStationSvg(hash(stop.id ?? stop.name));
+    const el = document.createElement('div');
+    el.className = 'lds-st';
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', `Gare de ${stop.name}`);
+    const w = art.vb[2] * SCALE, h = art.vb[3] * SCALE;
+    el.innerHTML = `
+      <div class="lds-st__ring"></div>
+      <div class="lds-st__pin"></div>
+      <div class="lds-st__body">
+        <svg class="lds-st__sprite" viewBox="${art.vb.join(' ')}" width="${w}" height="${h}">${art.body}</svg>
+        <div class="lds-st__smoke"><i></i><i></i><i></i></div>
+        <div class="lds-st__stamp">${STAMP_SVG}</div>
+        <div class="lds-st__label"><span class="lds-st__name"></span><small></small></div>
+      </div>`;
+    el.querySelector('.lds-st__name').textContent = stop.name;
+    const fire = e => { e.stopPropagation(); state.onSelect && state.onSelect(stop); };
+    el.addEventListener('click', fire);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(e); } });
+    const along = coords ? alongLine(coords, stop) : null;
+    // put the pin on the track itself; the building then stands beside it
+    const at = coords && opts.snapToRoute !== false ? pointAlong(coords, along) : [stop.lng, stop.lat];
+    const marker = new ml.Marker({ element: el, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport' })
+      .setLngLat(at).addTo(map);
+    // two route points around the stop give the local track direction
+    let tangent = null;
+    if (coords && along != null) tangent = [pointAlong(coords, Math.max(0, along - 120)), pointAlong(coords, along + 120)];
+    const it = { stop, el, marker, along, tangent, at, art, w, h, fixedSide: stop.side || null, side: null,
+      body: el.querySelector('.lds-st__body'), small: el.querySelector('.lds-st__label small') };
+    layout(it, it.fixedSide || 'right');
+    return it;
+  });
+
+  function distanceTo(it) {
+    const p = state.player;
+    if (!p) return null;
+    if (coords && it.along != null) return Math.abs(it.along - alongLine(coords, p));
+    return haversine(p, it.stop);
+  }
+
+  function render() {
+    const visited = new Set(state.visitedIds || []);
+    const z = map.getZoom();
+    const crowded = z < 12.2;
+    items.forEach(it => {
+      const id = it.stop.id;
+      const cur = id === state.currentId, nxt = id === state.nextId, vis = visited.has(id);
+      const locked = !cur && !nxt && !vis;
+      it.el.classList.toggle('lds-st--current', cur);
+      it.el.classList.toggle('lds-st--next', nxt);
+      it.el.classList.toggle('lds-st--visited', vis);
+      it.el.classList.toggle('lds-st--locked', locked);
+      it.el.classList.toggle('lds-st--hidelabel', crowded && !cur && !nxt);
+      let sub = '';
+      if (cur) sub = 'Vous êtes ici';
+      else { const d = distanceTo(it); sub = d != null ? formatDistance(d) : (vis ? 'Cachet obtenu' : ''); }
+      it.small.textContent = sub;
+      it.small.style.display = sub ? '' : 'none';
+    });
+  }
+
+  function onZoom() {
+    // straight from above the isometric art acts as an icon: a bit smaller so it covers less of the map
+    const s = zoomScale(map.getZoom()) * (map.getPitch() < 15 ? 0.8 : 1);
+    items.forEach(it => { it.body.style.setProperty('--s', s); it.body.style.transform = `scale(${s})`; });
+    render();
+  }
+  // keep southern (lower on screen) stations in front of northern ones
+  function onMoveEnd() {
+    items.forEach(it => {
+      const p = map.project(it.at);
+      it.marker.getElement().style.zIndex = String(1000 + Math.round(p.y));
+      if (!it.fixedSide && it.tangent) {
+        const a = map.project(it.tangent[0]), b = map.project(it.tangent[1]);
+        const dx = b.x - a.x, dy = b.y - a.y;
+        // track running up-right (or down-left) on screen would cut through a right-hand sprite
+        layout(it, dx * dy < 0 ? 'left' : 'right');
+      }
+    });
+  }
+  map.on('zoom', onZoom);
+  map.on('pitchend', onZoom);
+  map.on('moveend', onMoveEnd);
+  map.on('rotateend', onMoveEnd);
+  onZoom(); onMoveEnd();
+
+  return {
+    update(next = {}) { state = { ...state, ...next }; render(); },
+    flyTo(id, o = {}) { const it = items.find(i => i.stop.id === id); if (it) map.flyTo({ center: it.at, zoom: 15.5, ...o }); },
+    getElement(id) { return items.find(i => i.stop.id === id)?.el; },
+    remove() { map.off('zoom', onZoom); map.off('pitchend', onZoom); map.off('moveend', onMoveEnd); map.off('rotateend', onMoveEnd); items.forEach(i => i.marker.remove()); },
+  };
+}
+
+// ---------- train / player marker ----------
+const LOCO_SVG = `<svg viewBox="0 0 26 20" width="24" height="19" aria-hidden="true">
+<rect x="2" y="15" width="22" height="2" rx="1" fill="#E42127"/>
+<rect x="4" y="7" width="12" height="8" rx="2" fill="#fffdf2"/>
+<rect x="15" y="3" width="8" height="12" rx="1.5" fill="#fffdf2"/>
+<rect x="17" y="5" width="4" height="4" rx=".8" fill="#1f2d3d"/>
+<rect x="6" y="2" width="3.5" height="6" fill="#fffdf2"/><rect x="5.2" y="1" width="5" height="2" rx="1" fill="#fffdf2"/>
+<circle cx="7" cy="17.5" r="2.4" fill="#fffdf2" stroke="#1f2d3d" stroke-width="1"/><circle cx="13" cy="17.5" r="2.4" fill="#fffdf2" stroke="#1f2d3d" stroke-width="1"/><circle cx="20" cy="17.5" r="2.4" fill="#fffdf2" stroke="#1f2d3d" stroke-width="1"/>
+</svg>`;
+
+export function addTrainMarker(map, opts = {}) {
+  injectCss();
+  const ml = opts.maplibregl || (typeof window !== 'undefined' && window.maplibregl);
+  if (!ml) throw new Error('addTrainMarker: maplibregl not found, pass { maplibregl }');
+  const el = document.createElement('div');
+  el.className = 'lds-train';
+  el.innerHTML = `<div class="lds-train__acc"></div><div class="lds-train__pulse"></div>
+    <div class="lds-train__cone"><svg width="24" height="30" viewBox="0 0 24 30"><path d="M12 0 L22 22 Q12 16 2 22 Z" fill="#E42127" stroke="#fffdf2" stroke-width="2" stroke-linejoin="round"/></svg></div>
+    <div class="lds-train__dot">${LOCO_SVG}</div>`;
+  const acc = el.querySelector('.lds-train__acc'), cone = el.querySelector('.lds-train__cone');
+  let pos = { lng: opts.lng ?? 0, lat: opts.lat ?? 0 }, bearing = opts.bearing ?? null, accuracy = opts.accuracy ?? 0, anim = 0;
+  const marker = new ml.Marker({ element: el, anchor: 'center', pitchAlignment: 'map', rotationAlignment: 'viewport' })
+    .setLngLat([pos.lng, pos.lat]).addTo(map);
+  marker.getElement().style.zIndex = '5000';
+
+  function drawCone() {
+    cone.style.display = bearing == null ? 'none' : '';
+    if (bearing != null) cone.style.transform = `rotate(${bearing - map.getBearing()}deg)`;
+  }
+  function drawAcc() {
+    const mpp = 40075016.686 * Math.cos(rad(pos.lat)) / Math.pow(2, map.getZoom() + 9); // metres per css px (512 tiles)
+    const d = accuracy > 0 ? Math.min(400, Math.max(0, 2 * accuracy / mpp)) : 0;
+    acc.style.width = acc.style.height = d + 'px';
+    acc.style.display = d > 44 ? '' : 'none';
+  }
+  map.on('rotate', drawCone);
+  map.on('zoom', drawAcc);
+  drawCone(); drawAcc();
+
+  return {
+    setPosition(p, b, { animate = true, duration = 700 } = {}) {
+      if (b != null) bearing = b;
+      const from = { ...pos }, to = { lng: p.lng, lat: p.lat };
+      cancelAnimationFrame(anim);
+      if (!animate) { pos = to; marker.setLngLat([to.lng, to.lat]); drawCone(); drawAcc(); return; }
+      const t0 = performance.now();
+      const step = now => {
+        const k = Math.min(1, (now - t0) / duration), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        pos = { lng: from.lng + (to.lng - from.lng) * e, lat: from.lat + (to.lat - from.lat) * e };
+        marker.setLngLat([pos.lng, pos.lat]);
+        if (k < 1) anim = requestAnimationFrame(step);
+      };
+      anim = requestAnimationFrame(step);
+      drawCone();
+    },
+    setBearing(b) { bearing = b; drawCone(); },
+    setAccuracy(m) { accuracy = m || 0; drawAcc(); },
+    getPosition() { return { ...pos }; },
+    remove() { cancelAnimationFrame(anim); map.off('rotate', drawCone); map.off('zoom', drawAcc); marker.remove(); },
+  };
+}

@@ -1,0 +1,30 @@
+[
+ {
+  "id": "ellezelles",
+  "name": "Ellezelles",
+  "lat": 50.744986,
+  "lng": 3.674503,
+  "order": 0
+ },
+ {
+  "id": "flobecq",
+  "name": "Flobecq",
+  "lat": 50.7375,
+  "lng": 3.74694,
+  "order": 1
+ },
+ {
+  "id": "ogy",
+  "name": "Ogy",
+  "lat": 50.72233,
+  "lng": 3.78384,
+  "order": 2
+ },
+ {
+  "id": "lessines",
+  "name": "Lessines",
+  "lat": 50.72647,
+  "lng": 3.83555,
+  "order": 3
+ }
+]

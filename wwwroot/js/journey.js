@@ -4,6 +4,7 @@ import { createExplore } from "./explore.js";
 import { locomotive } from "./locomotive.js";
 import { unlockRail, startRail, stopRail, updateRail, disposeRail } from "./rail-sound.js";
 import { stopVoice } from "./voice.js";
+import * as realMap from "./realmap.js";
 
 let host, canvas, viewport, observer, track, stations, cab, explore, overview;
 let mode, distance, destination, direction, reverseLine, moving, automatic, sound, frame, watch;
@@ -42,7 +43,11 @@ export function start(ref, bytes, flobecq, ogy, initial = 0, reverse = false) {
     reverseLine = reverse;
     direction = facing(distance, reverseLine ? -1 : 1);
     moving = automatic = sound = atlasRequested = false;
-    mode = "cab";
+    mode = "map";
+    const names = [...document.querySelectorAll(".atlas nav button")].map(b => b.textContent.trim());
+    realMap.start(document.querySelector("#realmap"), sample, stations,
+        names.length === stations.length ? names : ["Ellezelles", "Flobecq", "Ogy", "Lessines"],
+        index => host?.invokeMethodAsync("SelectStation", index), distance);
     cab = createCab(document.querySelector("#cab"), sample, stations.at(-1), stations);
     observer = new ResizeObserver(() => layout());
     observer.observe(canvas);
@@ -78,6 +83,8 @@ function makeOverview(w, h) {
 }
 
 function draw() {
+    realMap.update(distance, direction);
+    if (mode === "map") return;
     if (mode === "cab") cab.frame(distance, direction, moving, performance.now());
     else if (mode === "overview") overview?.();
     else explore?.draw(distance, direction);
@@ -98,7 +105,8 @@ function layout(switched = false) {
         density = devicePixelRatio;
         overview = null;
     } else if (!switched) return;
-    if (mode === "cab") cab.resize();
+    if (mode === "map") realMap.resize();
+    else if (mode === "cab") cab.resize();
     else if (mode === "overview") overview ??= makeOverview(w, h);
     else if (explore) explore.resize();
     else {
@@ -255,6 +263,7 @@ function finishRide(byTrain) {
 function stopWatch() {
     const current = watch;
     watch = null;
+    if (current) realMap.gps(null);
     if (current?.id != null) current.provider.clearWatch(current.id);
 }
 
@@ -293,6 +302,7 @@ export function locate(enable) {
             return;
         }
         if (watch !== current || sequence !== current.sequence) return;
+        realMap.gps(coords);
         const [at, error] = result;
         if (error > 350) return fail(message("Outside the trail area. Choose a station to explore.",
             "Vous êtes loin du parcours. Choisissez un arrêt à explorer."));
@@ -327,9 +337,9 @@ export function travel(index, reverse = reverseLine) {
     demo = null;
     stopWatch();
     stopVoice();
-    mode = "cab";
+    mode = "map";
     reverseLine = reverse;
-    cab.resize();
+    layout(true);
     const target = stations[index];
     ride(target, Math.min(9400, Math.abs(distance-target)*1.5), true);
 }
@@ -401,6 +411,7 @@ export function dispose() {
     observer?.disconnect();
     cab?.dispose();
     explore?.dispose();
+    realMap.dispose();
     viewport?.classList.remove("riding");
     host = canvas = viewport = observer = track = stations = cab = explore = overview = null;
     width = height = density = 0;

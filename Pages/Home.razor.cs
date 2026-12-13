@@ -31,7 +31,7 @@ public partial class Home : IAsyncDisposable
     private static Station[] Stations => Station.All;
     private Station current => Stations[stop];
     private int stop, questionMetres;
-    private string status = "", view = "cab";
+    private string status = "", view = "map";
     private FamilyBoard? family;
     private IJSObjectReference? map, speech, ui;
     private DotNetObjectReference<Home>? self;
@@ -169,13 +169,13 @@ public partial class Home : IAsyncDisposable
 
     private async Task View(string mode)
     {
-        view = view == mode ? "cab" : mode;
+        view = view == mode ? "map" : mode;
         await Invoke(map, "view", view);
     }
 
     private async Task Locate()
     {
-        if (!tracking && view != "explore") await View("explore");
+        if (!tracking && view != "map") await View("map");
         await Invoke(map, "locate", !tracking);
     }
 
@@ -184,9 +184,9 @@ public partial class Home : IAsyncDisposable
         manual = atStation = true;
         status = "";
         speaking = tracking = transcript = false;
-        view = "cab";
+        view = "map";
         if (!loaded) return;
-        await Invoke(map, "view", "cab");
+        await Invoke(map, "view", "map");
         await Invoke(map, "audio", sound);
         await Invoke(map, "manual", true, stop, reverse);
     }
@@ -195,10 +195,10 @@ public partial class Home : IAsyncDisposable
     {
         manual = speaking = false;
         atStation = true;
-        view = "cab";
+        view = "map";
         focus = "home";
         await Invoke(map, "manual", false, stop, reverse);
-        await Invoke(map, "view", "cab");
+        await Invoke(map, "view", "map");
     }
 
     private async Task Drive(int level)
@@ -320,7 +320,7 @@ public partial class Home : IAsyncDisposable
         manual = false;
         panel = Panel.Ride;
         speaking = tracking = transcript = ready = false;
-        view = "cab";
+        view = "map";
         // The first boarding starts at the selected platform without a ride.
         SetStop(index, !loaded || (index == stop && atStation));
         if (loaded) status = "";
