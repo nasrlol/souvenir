@@ -1,0 +1,5 @@
+[
+ {"id":"moulin-cat-sauvage","name":"Moulin du Cat Sauvage","type":"mill","lat":50.7360,"lng":3.6880,"approx":true,"note":"Windmill on the Ellezelles hills, coordinates approximate: check on the map"},
+ {"id":"notre-dame-a-la-rose","name":"Hôpital Notre-Dame à la Rose","type":"heritage","lat":50.7116,"lng":3.8347,"approx":true,"note":"13th-century hospital in Lessines, coordinates approximate"},
+ {"id":"carrieres-porphyre","name":"Carrières de porphyre","type":"quarry","lat":50.7200,"lng":3.8500,"approx":true,"note":"Lessines porphyry quarries, coordinates approximate"}
+]

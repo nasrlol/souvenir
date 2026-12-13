@@ -7,9 +7,9 @@ const toLngLat = ([x, y]) => [x / 70600 + 3.6745, 50.745 - y / 111200];
 const french = () => (document.querySelector("main.journey")?.lang || document.documentElement.lang) !== "en";
 const T = (en, fr) => french() ? fr : en;
 
-let el, map, ready, routeFeature, sample, stations, names, select, stationsApi, train, ownTrain;
+let el, map, ready, routeFeature, landmarksApi, sample, stations, names, select, stationsApi, train, ownTrain;
 let distance = 0, direction = 1, follow = true, lastLeg = -1, gpsFix = null, hud, recenter, gpsDot;
-let lastCamera = 0, heading = 0, tilt = 50, tiltButton;
+let idleTimer, lastCamera = 0, heading = 0, tilt = 50, tiltButton;
 
 // "Like Google Maps but less detail" (Jelle): keep streets, street names, water
 // and their names, woods and parks; drop POIs, house numbers and 3D buildings.
@@ -158,6 +158,10 @@ async function addStationModule(lib) {
     try {
         const mod = window.LLDS_STATIONS ?? await import("./map-stations.js");
         stationsApi = mod.addStations(map, stops, { maplibregl: lib, route: routeFeature, onSelect, ...state() });
+        try {
+            window.LLDS.landmarks = await (await fetch("trails/landmarks.json")).json();
+            if (mod.addLandmarks) landmarksApi = mod.addLandmarks(map, window.LLDS.landmarks, { maplibregl: lib, route: routeFeature });
+        } catch (e) { console.info("No landmarks", e); }
         if (mod.addTrainMarker) {
             const [lng, lat] = at(distance);
             train = mod.addTrainMarker(map, { route: routeFeature, lng, lat, bearing: heading, snapMeters: 30, maplibregl: lib });
@@ -254,7 +258,7 @@ export async function start(container, sampleFn, stationDistances, stationNames,
     let style = STYLE;
     try { style = await simplifiedStyle(); } catch (e) { console.warn("Using the full map style", e); }
     if (el !== container) return;
-    heading = bearingOf(at(distance - 40), at(distance + 40));
+    heading = bearingOf(at(distance), at(distance + 120 * direction));
     map = new lib.Map({
         container: el, style, center: at(distance), zoom: 15.2, pitch: tilt, bearing: heading,
         maxPitch: 70, attributionControl: { compact: true }, dragRotate: true, touchPitch: true
@@ -263,7 +267,15 @@ export async function start(container, sampleFn, stationDistances, stationNames,
     const own = trainElement();
     ownTrain = new lib.Marker({ element: own, rotationAlignment: "map", pitchAlignment: "map" }).setLngLat(at(distance)).addTo(map);
     gpsDot = new lib.Marker({ element: Object.assign(document.createElement("div"), { className: "llds-gps" }) }).setLngLat(at(distance));
-    const manual = () => { if (follow) { follow = false; recenter.hidden = false; } };
+    // Panning, rotating or tilting leaves follow mode; 10 s without touching
+    // the map (or the Position button) eases back into it.
+    const manual = () => {
+        if (follow) { follow = false; recenter.hidden = false; }
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => { follow = true; if (recenter) recenter.hidden = true; camera(true); }, 10000);
+    };
+    map.on("zoomstart", e => e.originalEvent && manual());
+    map.on("pitchstart", e => e.originalEvent && manual());
     map.on("dragstart", manual);
     map.on("rotatestart", e => e.originalEvent && manual());
     map.on("rotate", renderHud);
@@ -285,7 +297,8 @@ export function update(d, dir) {
     if (!map) return;
     distance = d;
     if (dir) direction = dir;
-    const ahead = bearingOf(at(d - 30 * direction), at(d + 30 * direction));
+    // Trail-up (Jelle): the next 120 m of track always points up the screen.
+    const ahead = bearingOf(at(d), at(d + 120 * direction));
     // Smooth the heading so the map does not twitch on tight curves.
     const delta = ((ahead - heading + 540) % 360) - 180;
     heading = (heading + delta * .15 + 360) % 360;
@@ -336,7 +349,9 @@ export function resize() {
 }
 
 export function dispose() {
+    clearTimeout(idleTimer);
     stationsApi?.remove?.();
+    landmarksApi?.remove?.();
     train?.remove?.();
     ownTrain?.remove();
     gpsDot?.remove();
@@ -344,7 +359,7 @@ export function dispose() {
     recenter?.remove();
     tiltButton?.remove();
     map?.remove();
-    map = stationsApi = train = ownTrain = gpsDot = hud = recenter = tiltButton = gpsFix = null;
+    map = stationsApi = landmarksApi = train = ownTrain = gpsDot = hud = recenter = tiltButton = gpsFix = null;
     ready = false;
     follow = true;
     lastLeg = -1;
