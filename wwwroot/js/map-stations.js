@@ -15,24 +15,23 @@ const CSS = `
 .lds-st__pin{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#fffdf2;border:3px solid #1f2d3d;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .lds-st__body{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .25s ease}
 .lds-st__sprite{position:absolute;display:block;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 3px 3px rgba(0,0,0,.28));transition:filter .3s,opacity .3s}
-.lds-st__label{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;background:#1f2d3d;color:#fffdf2;
-  font:700 13px/1.15 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:5px 10px 6px;border-radius:9px;
-  box-shadow:0 2px 6px rgba(0,0,0,.28);border:2px solid #fffdf2;pointer-events:none;transition:opacity .2s}
-.lds-st__label small{display:block;font-weight:700;font-size:11px;color:#f6b54a;margin-top:1px}
-.lds-st__label:after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-5px;border:5px solid transparent;border-top-color:#1f2d3d;border-bottom:0}
+.lds-st__label{position:absolute;white-space:nowrap;text-align:center;pointer-events:none;transition:opacity .2s;display:flex;flex-direction:column;align-items:center}
+.lds-st__board{position:relative;background:#1d3557;color:#fffdf2;font:800 12px/1 Inter,"Helvetica Neue",Arial,system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;
+  padding:6px 10px 5px;border-radius:2px;border:2px solid #0f1f33;box-shadow:inset 0 0 0 1.5px #1d3557,inset 0 0 0 2.5px #efe3c8,0 3px 5px rgba(0,0,0,.3)}
+.lds-st__posts{position:relative;width:62%;height:var(--post,34px);border-left:2.5px solid #2f3a33;border-right:2.5px solid #2f3a33;box-sizing:border-box}
+.lds-st__label small{position:absolute;left:50%;top:7px;transform:translateX(-50%);display:block;font:800 10px/1 Inter,Arial,system-ui,sans-serif;letter-spacing:.04em;
+  background:#fffdf2;color:#1d3557;padding:3px 6px;border-radius:2px;border:1.5px solid #1d3557;white-space:nowrap}
+.lds-st__posts:before{content:"";position:absolute;left:-1px;right:-1px;top:0;height:2px;background:#2f3a33}
 .lds-st__stamp{position:absolute;width:30px;height:30px;transform:rotate(-14deg) scale(0);transition:transform .45s cubic-bezier(.3,1.6,.5,1);pointer-events:none}
 .lds-st__ring{position:absolute;left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid #E42127;opacity:0;pointer-events:none}
 .lds-st__smoke{position:absolute;pointer-events:none;opacity:0}
 .lds-st__smoke i{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;opacity:0}
 /* states */
 .lds-st--locked .lds-st__sprite{filter:grayscale(.9) brightness(1.08) drop-shadow(0 2px 2px rgba(0,0,0,.12));opacity:.72}
-.lds-st--locked .lds-st__label{background:#fffdf2;color:#5b5a4a;border-color:#c9c3a4}
-.lds-st--locked .lds-st__label:after{border-top-color:#fffdf2}
-.lds-st--locked .lds-st__label small{color:#77732F}
+.lds-st--locked .lds-st__board{background:#7c8592;border-color:#5f6772;box-shadow:inset 0 0 0 1.5px #7c8592,inset 0 0 0 2.5px #e8e4d6,0 2px 3px rgba(0,0,0,.2)}
+.lds-st--locked .lds-st__label{opacity:.85}
 .lds-st--locked .lds-st__pin{border-color:#9a957a}
-.lds-st--next .lds-st__label{background:#E42127}
-.lds-st--next .lds-st__label:after{border-top-color:#E42127}
-.lds-st--next .lds-st__label small{color:#fffdf2}
+.lds-st--next .lds-st__label small{background:#E42127;color:#fffdf2;border-color:#fffdf2}
 .lds-st--next .lds-st__sprite{animation:lds-bob 1.8s ease-in-out infinite}
 .lds-st--current .lds-st__ring{animation:lds-ring 2s ease-out infinite}
 .lds-st--current .lds-st__pin{border-color:#E42127}
@@ -42,7 +41,7 @@ const CSS = `
 .lds-st--current .lds-st__smoke i:nth-child(3){animation-delay:1.6s}
 .lds-st--visited .lds-st__stamp{transform:rotate(-14deg) scale(1)}
 .lds-st--hidelabel .lds-st__label{opacity:0}
-.lds-st:focus-visible .lds-st__label{box-shadow:0 0 0 3px #f6b54a}
+.lds-st:focus-visible .lds-st__board{outline:3px solid #f6b54a}
 .lds-st:active .lds-st__body{transform:scale(var(--s)) translateY(2px)}
 @keyframes lds-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 @keyframes lds-ring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.25);opacity:0}}
@@ -300,7 +299,8 @@ function layout(it, side) {
   const chimX = mirror ? left + w - art.chimney[0] * SCALE : left + art.chimney[0] * SCALE;
   Object.assign(el.querySelector('.lds-st__smoke').style, { left: (chimX - 4) + 'px', top: (top + art.chimney[1] * SCALE - 8) + 'px' });
   Object.assign(el.querySelector('.lds-st__stamp').style, { left: (mirror ? left - 2 : left + w - 28) + 'px', top: (top + 2) + 'px' });
-  Object.assign(el.querySelector('.lds-st__label').style, { left: cx + 'px', top: (top + 4) + 'px' });
+  // name board on two posts at the pin, shifted away from the building so they don't overlap
+  Object.assign(el.querySelector('.lds-st__label').style, { left: '0px', top: '0px', transform: mirror ? 'translate(-22%,-100%)' : 'translate(-78%,-100%)' });
   void ax;
 }
 
@@ -326,7 +326,7 @@ export function addStations(map, stops, opts = {}) {
         <svg class="lds-st__sprite" viewBox="${art.vb.join(' ')}" width="${w}" height="${h}">${art.body}</svg>
         <div class="lds-st__smoke"><i></i><i></i><i></i></div>
         <div class="lds-st__stamp">${STAMP_SVG}</div>
-        <div class="lds-st__label"><span class="lds-st__name"></span><small></small></div>
+        <div class="lds-st__label"><div class="lds-st__board lds-st__name"></div><div class="lds-st__posts"><small></small></div></div>
       </div>`;
     el.querySelector('.lds-st__name').textContent = stop.name;
     const fire = e => { e.stopPropagation(); state.onSelect && state.onSelect(stop); };
@@ -368,6 +368,7 @@ export function addStations(map, stops, opts = {}) {
       it.el.classList.toggle('lds-st--hidelabel', crowded && !cur && !nxt);
       let sub = '';
       if (cur) sub = 'Vous êtes ici';
+      else if (!nxt && !vis) sub = '';
       else { const d = distanceTo(it); sub = d != null ? formatDistance(d) : (vis ? 'Cachet obtenu' : ''); }
       it.small.textContent = sub;
       it.small.style.display = sub ? '' : 'none';
