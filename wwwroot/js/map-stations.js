@@ -394,17 +394,22 @@ export function addStations(map, stops, opts = {}) {
       }
     });
   }
+  // boards are screen-aligned (always upright); while the view turns, re-pick each station's side live
+  let raf = 0;
+  const onTurn = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; onMoveEnd(); }); };
   map.on('zoom', onZoom);
   map.on('pitchend', onZoom);
   map.on('moveend', onMoveEnd);
   map.on('rotateend', onMoveEnd);
+  map.on('rotate', onTurn);
+  map.on('pitch', onTurn);
   onZoom(); onMoveEnd();
 
   return {
     update(next = {}) { state = { ...state, ...next }; render(); },
     flyTo(id, o = {}) { const it = items.find(i => i.stop.id === id); if (it) map.flyTo({ center: it.at, zoom: 15.5, ...o }); },
     getElement(id) { return items.find(i => i.stop.id === id)?.el; },
-    remove() { map.off('zoom', onZoom); map.off('pitchend', onZoom); map.off('moveend', onMoveEnd); map.off('rotateend', onMoveEnd); items.forEach(i => i.marker.remove()); },
+    remove() { cancelAnimationFrame(raf); map.off('zoom', onZoom); map.off('pitchend', onZoom); map.off('moveend', onMoveEnd); map.off('rotateend', onMoveEnd); map.off('rotate', onTurn); map.off('pitch', onTurn); items.forEach(i => i.marker.remove()); },
   };
 }
 
