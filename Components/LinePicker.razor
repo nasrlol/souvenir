@@ -8,7 +8,7 @@
             <h1 id="lines-heading"><img src="lines/welcome.png" alt="Les lignes du souvenir" /></h1>
             <div>
                 <button @onclick="Back">@T("Choose a line", "Choisir ma ligne")</button>
-                <button @onclick="() => OnSelect.InvokeAsync(new(Selected, Reverse))">@T("Board the L87", "Monter dans la L87")</button>
+                <button @onclick="() => OnSelect.InvokeAsync(new(0, false))">@T("Board the L87", "Monter dans la L87")</button>
                 <button lang="@(French ? "en" : "fr")" @onclick="OnLanguage">@(French ? "Continue in English" : "Continuer en français")</button>
             </div>
         </div>
@@ -37,7 +37,7 @@
                         <path d="M8 1.2c3.2 0 6 2.6 6 5.9 0 4.4-6 10.7-6 10.7S2 11.5 2 7.1C2 3.8 4.8 1.2 8 1.2Z"/>
                         <circle cx="8" cy="7" r="2.2"/>
                     </svg>
-                    <span role="status">@(searching ? T("Locating…","Recherche en cours…") : location ?? T("How far away is the L87?", "À quelle distance est la L87 ?"))</span>
+                    <span role="status">@(searching ? T("Locating…","Recherche en cours…") : Location ?? T("How far away is the L87?", "À quelle distance est la L87 ?"))</span>
                 </button>
                 <nav aria-label="@T("Train lines","Lignes ferroviaires")" class="routes">
                     @foreach (var line in Network)
@@ -52,7 +52,7 @@
                             <span class="route-meta">@line.Subtitle</span>
                             @if (line.Playable)
                             {
-                                <span class="suggested">@(Earned > 0 ? T("Resume","Reprendre") : T("Suggested","Suggérée"))</span>
+                                <span class="suggested">@(Earned > 0 ? T("Play","Jouer") : T("Suggested","Suggérée"))</span>
                             }
                             <span class="mark" aria-hidden="true" style="left:@(line.Mark)px">@line.Arrow</span>
                         </button>
@@ -73,30 +73,40 @@
                 <div class="summary">@line.Subtitle</div>
                 @if (line.Playable)
                 {
-                    <img class="panorama" src="@Station.All[start].Card" alt="@Station.All[start].Caption"/>
-                    <h2>@T("Travel direction", "Sens de parcours")</h2>
-                    <div class="direction">
-                        <button aria-pressed="@(!backwards ? "true" : "false")" @onclick="() => SetDirection(false)">Ellezelles → Lessines</button>
-                        <button aria-pressed="@(backwards ? "true" : "false")" @onclick="() => SetDirection(true)">Lessines → Ellezelles</button>
+                    <div class="route-heading">
+                        <h2>@T("Walking route", "Parcours à pied")</h2>
+                        <button class="map-locate" @onclick="Find" disabled="@(searching || Route == null)">
+                            <RailIcon Name="gps"/>@(searching ? T("Locating…","Recherche…") : T("Locate me","Ma position"))
+                        </button>
                     </div>
-                    <nav class="route-stops" aria-label="@T("Starting station","Gare de départ")">
-                        @for (var i = 0; i < Station.All.Length; i++)
+                    <div class="walk-map">
+                        <canvas @ref="overview" width="1080" height="660" role="img"
+                                aria-label="@T("From Ellezelles through Flobecq and Ogy to Lessines", "D’Ellezelles à Lessines via Flobecq et Ogy")"></canvas>
+                        @if (mapFailed || Route == null)
                         {
-                            var index = backwards ? Station.All.Length-1-i : i;
-                            <button @onclick="() => start=index" aria-pressed="@(start == index ? "true" : "false")">@Station.All[index].Name</button>
+                            <p>@T("Map unavailable", "Carte indisponible") · Ellezelles → Flobecq → Ogy → Lessines</p>
                         }
-                    </nav>
+                    </div>
+                    <div class="map-credit">
+                        <span>@T("Start at Ellezelles", "Départ à Ellezelles")</span>
+                        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+                    </div>
+                    <div class="map-status" role="status">
+                        @if (outside) { @T("Outside the map. ", "Hors de la carte. ") }
+                        @if (!outside && position != null && !mapFailed) { <span class="you">@T("You are here", "Votre position") · </span> }
+                        @Location
+                    </div>
                     <div class="line-score">
                         <img src="lines/cachet.webp" alt="" width="45" height="45"/>
                         <div><strong>@T($"Stamp book · {Earned}/8", $"Carnet de cachets · {Earned}/8")</strong>
-                            <span>@T("Choose your starting station above.", "Touchez une gare pour choisir votre départ.")</span></div>
+                            <span>@T("Collect stamps at all four stops.", "Collectionnez les cachets aux quatre arrêts.")</span></div>
                     </div>
                     <div class="line-actions">
-                        <button class="board" @onclick="() => OnSelect.InvokeAsync(new(start, backwards))">
-                            @T("Board at", "Départ") · @Station.All[start].Name <span aria-hidden="true">→</span>
+                        <button class="board" @onclick="() => OnSelect.InvokeAsync(new(0, false))">
+                            @T("Board at", "Départ") · @Station.All[0].Name <span aria-hidden="true">→</span>
                         </button>
                         <div class="line-options">
-                            <button disabled="@(Route == null)" @onclick="() => OnSelect.InvokeAsync(new(start, backwards, true))"><RailIcon Name="compass"/>@T("Manual driving", "Conduite manuelle")</button>
+                            <button disabled="@(Route == null)" @onclick="() => OnSelect.InvokeAsync(new(0, false, true))"><RailIcon Name="compass"/>@T("Manual driving", "Conduite manuelle")</button>
                             <button @onclick="OnFamily"><RailIcon Name="family"/>@T("Play together", "En famille")</button>
                         </div>
                         <a href="@line.Guide" target="_blank" rel="noopener">@T("RAVeL trail and detours", "Parcours RAVeL et déviations") ↗</a>

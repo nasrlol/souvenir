@@ -44,7 +44,7 @@
             <HistoryNotes Stop="stop" OnJunction="() => Show(Panel.Bonus)" OnClose="Close" OnViews="() => History(StationHistory.Mode.Street)" />
             break;
         case Panel.Lines:
-            <LinePicker Selected="stop" Reverse="reverse" Earned="earned.Count" Route="route" Boarded="boarded"
+            <LinePicker Earned="earned.Count" Route="route" Boarded="boarded"
                         OnSelect="Board" OnFamily="ShowFamily" OnLanguage="ChangeLanguage" OnClose="Close" />
             break;
     }

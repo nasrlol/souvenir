@@ -112,21 +112,7 @@ function towns(c, screen, w, h, occupied) {
     }
 }
 
-// Render to the cached map only when its viewport changes. Rotate the whole
-// projection rather than stretching one axis on a tall phone.
-export function drawAtlas(c, w, h, track, stations, labels) {
-    const first = track[0], last = track.at(-1);
-    const dx = last[0]-first[0], dy = last[1]-first[1];
-    const innerW = Math.max(50,w-94), innerH = Math.max(50,h-180);
-    const angle = Math.atan2(innerH,innerW)-Math.atan2(dy,dx);
-    const scale = Math.hypot(innerW,innerH)/Math.hypot(dx,dy);
-    const a = scale*Math.cos(angle), b = scale*Math.sin(angle);
-    const tx = (w-innerW)/2-(a*first[0]-b*first[1]);
-    const ty = 99-(b*first[0]+a*first[1]);
-    const screen = ([x,y]) => [tx+a*x-b*y, ty+b*x+a*y];
-    screen.scale = scale;
-
-    c.save();
+export function drawLand(c,w,h,a,b,tx,ty,scale) {
     c.fillStyle = "#eee6c9";
     c.fillRect(0,0,w,h);
     c.lineJoin = c.lineCap = "round";
@@ -145,6 +131,24 @@ export function drawAtlas(c, w, h, track, stations, labels) {
         stroke(c,layers.roads,"#fbd99a",2.6/scale);
         c.restore();
     }
+}
+
+// Render to the cached map only when its viewport changes. Rotate the whole
+// projection rather than stretching one axis on a tall phone.
+export function drawAtlas(c, w, h, track, stations, labels) {
+    const first = track[0], last = track.at(-1);
+    const dx = last[0]-first[0], dy = last[1]-first[1];
+    const innerW = Math.max(50,w-94), innerH = Math.max(50,h-180);
+    const angle = Math.atan2(innerH,innerW)-Math.atan2(dy,dx);
+    const scale = Math.hypot(innerW,innerH)/Math.hypot(dx,dy);
+    const a = scale*Math.cos(angle), b = scale*Math.sin(angle);
+    const tx = (w-innerW)/2-(a*first[0]-b*first[1]);
+    const ty = 99-(b*first[0]+a*first[1]);
+    const screen = ([x,y]) => [tx+a*x-b*y, ty+b*x+a*y];
+    screen.scale = scale;
+
+    c.save();
+    drawLand(c,w,h,a,b,tx,ty,scale);
 
     const route = new Path2D();
     for (const point of track) route.lineTo(...screen(point));

@@ -11,9 +11,36 @@ async function visit(page) {
         if (/\/films\/.*\.(mp4|webm)$/.test(r.url())) movieRequests.push(r.url());
     });
     await page.goto(new URL("/?lang=en", origin).href);
+    await page.locator(".near:enabled").waitFor();
+    assert.match(await page.locator(".recommended").innerText(), /13.2 km [(]≈ 3 h on foot[)]/);
+    await page.evaluate(() => {
+        window.fixes = [null, {latitude:51, longitude:4, accuracy:10}, {latitude:50.72233,longitude:3.78384,accuracy:8}];
+        window.released = 0;
+        window.souvenirGPS = {
+            watchPosition(ok,fail) {
+                const coords = window.fixes.shift();
+                setTimeout(() => coords ? ok({coords}) : fail(), 20);
+                return 1;
+            },
+            clearWatch() { window.released++; }
+        };
+    });
     await page.locator(".recommended").click();
-    await click(page.locator(".route-stops"), "Flobecq");
-    await page.locator(".line-actions .board").click();
+    const map = page.locator(".walk-map canvas");
+    await page.waitForFunction(() => document.querySelector(".walk-map canvas")?.getContext("2d").getImageData(2,2,1,1).data[3]);
+    const initial = await map.screenshot();
+    await page.locator(".map-locate").click();
+    await page.locator(".map-status").getByText(/No precise fix/).waitFor();
+    await page.locator(".map-locate").click();
+    await page.locator(".map-status").getByText(/Outside the map/).waitFor();
+    await page.locator(".map-locate").click();
+    await page.locator(".map-status .you").waitFor();
+    assert.notDeepEqual(await map.screenshot(),initial);
+    assert.equal(await page.evaluate(() => window.released),3);
+    await click(page,"Board at · Ellezelles");
+    await page.locator(".place h1").getByText("Ellezelles").waitFor();
+    await page.locator(".controls button:enabled").first().waitFor();
+    await click(page, "Visit Flobecq");
     await offer.getByText("Flobecq station").waitFor();
     await page.locator(".controls button:enabled").first().waitFor();
     assert.equal(await offer.locator("time").textContent(), "0:36");
