@@ -14,13 +14,15 @@ Almost every screen lives inside one page, `Pages/Home.razor` (route `/`): it sw
 
 ### Demo shortcuts (URL parameters on `/`)
 
+On `main`, **Compare → Photos** offers **Live camera** and **Try demo**. The station cutouts and rail guides use `js/history/photo-match.js` and `js/history/station-cutouts.js`. Older `view=360` links open Photos. At Ellezelles, the extra stamp is under **History → Punch the tickets**. The ride’s EN/FR button switches the interface and Gaston’s narration together.
+
 | URL | Opens |
 | --- | --- |
 | `/?lang=en` | Welcome and line picker in English (`lang=fr` for French) |
 | `/?ride=1&station=ogy&lang=en` | Skips the picker, straight onto the ride at Ogy |
 | `/?demo=1&lang=en` | Manual driving demo (24x speed, brakes, auto stops) |
 | `/?view=street&station=ellezelles` | Station views: Compare photos |
-| `/?view=360&station=flobecq` | Station views: 360 panorama |
+| `/?view=street&station=flobecq` | Station square photos and camera-free alignment demo on `main` |
 | `/?view=3d&station=ogy` | Station views: 3D station |
 | `/?view=gaston&station=flobecq` | Station views: Gaston 3D |
 | `/parcours-historique?station=flobecq` | Station archive page |

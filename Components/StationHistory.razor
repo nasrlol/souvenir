@@ -5,27 +5,13 @@
     <header>
         <button class="views-back" aria-label="@T("Back to train","Retour au train")" @onclick="OnClose">‹</button>
         <div><small>@(Views.Comparison != null ? T("Then and now", "Hier et aujourd’hui") : T("Recent views", "Vues récentes")) · L87</small><h1 id="views-title">@Place.Name</h1></div>
-        @if (Views.Platform != null)
-        {
-            <button class="views-camera" @onclick="OnShutter"><RailIcon Name="camera"/>@T("Camera","Caméra")</button>
-        }
-        else
-        {
-            <button class="views-camera" @onclick="OnShutter"><RailIcon Name="camera"/>@T("Time shutter","Hier et aujourd’hui")</button>
-        }
+        <button class="views-camera" @onclick="OnShutter"><RailIcon Name="camera"/>@(Flat ? T("Photo tools","Outils photo") : T("Camera","Caméra"))</button>
     </header>
-    @if (Views.HasPanorama || Views.HasModel)
+    @if (Views.HasModel)
     {
         <nav aria-label="@T("View", "Vue")">
             <button aria-pressed="@(Flat ? "true" : "false")" @onclick="() => Choose(DefaultPhotos)"><RailIcon Name="compare" />@T("Photos", "Photos")</button>
-            @if (Views.HasPanorama)
-            {
-                <button aria-pressed="@Pressed(Mode.Panorama)" @onclick="() => Choose(Mode.Panorama)"><RailIcon Name="compass"/>360°</button>
-            }
-            @if (Views.HasModel)
-            {
-                <button aria-pressed="@Pressed(Mode.Model)" @onclick="() => Choose(Mode.Model)"><RailIcon Name="cube" />@T("3D station", "Gare 3D")</button>
-            }
+            <button aria-pressed="@Pressed(Mode.Model)" @onclick="() => Choose(Mode.Model)"><RailIcon Name="cube" />@T("3D station", "Gare 3D")</button>
         </nav>
     }
     <div @key="mode" class="view-content @(Flat ? "photos" : "spatial")">
@@ -37,11 +23,27 @@
                     <img class="view-old" src="@(mode == Mode.Postcard ? Views.Comparison!.Src : Earlier.Src)"
                          alt="@(mode == Mode.Postcard ? Views.Comparison!.Caption : Description)" draggable="false" />
                 }
-                <div class="view-new"><img src="@Recent.Src" alt="@Description" draggable="false" /></div>
+                <div class="view-new">
+                    <img src="@Recent.Src" alt="@Description" draggable="false" />
+                    @if (Split)
+                    {
+                        <video class="match-live" muted playsinline disablepictureinpicture aria-label="@T("Live camera", "Vue en direct")" hidden></video>
+                        <canvas class="match-shot" role="img" aria-label="@T("Your framing", "Votre cadrage")" hidden></canvas>
+                    }
+                </div>
+                @if (Split)
+                {
+                    @if (mode == Mode.Postcard)
+                    {
+                        <canvas class="match-station" tabindex="0" role="group" hidden
+                                aria-label="@T("Move the station with the arrow keys. Home resets it.", "Déplacez la gare avec les flèches. Début rétablit sa position.")"></canvas>
+                    }
+                    <div class="match-badge" hidden></div>
+                }
             }
             else
             {
-                <canvas tabindex="0" aria-label="@CanvasLabel" aria-describedby="views-hint"></canvas>
+                <canvas tabindex="0" aria-label="@T("3D station","Gare 3D")" aria-describedby="views-hint"></canvas>
             }
             @if (Split)
             {
@@ -50,9 +52,9 @@
                 <input class="date-slider" aria-label="@T($"Compare {LeftLabel} and {RightLabel}", $"Comparer {LeftLabel} et {RightLabel}")"
                        type="range" min="0" max="100" step="1" value="@(mode == Mode.Postcard ? 66 : 50)" />
             }
-            @if (mode == Mode.Model || mode == Mode.Panorama && !Split)
+            @if (mode == Mode.Model)
             {
-                <span class="view-badge">@(mode == Mode.Model ? T("3D reconstruction","Reconstitution 3D") : "360° · " + Views.Panoramas[0].Label)</span>
+                <span class="view-badge">@T("3D reconstruction","Reconstitution 3D")</span>
             }
             @if (mode == Mode.Model && !failed)
             {
@@ -107,6 +109,26 @@
         }
         <div class="views-caption">
             <p id="views-hint">@Hint</p>
+            @if (Flat && Split)
+            {
+                <div class="match-tools">
+                    <p class="match-status" role="status" aria-atomic="true"></p>
+                    <label class="match-adjust" hidden>
+                        <span></span>
+                        <input type="range" min="0" max="100" />
+                    </label>
+                    <div class="match-actions">
+                        <button class="match-open primary"><RailIcon Name="camera" />@T("Live camera", "Caméra")</button>
+                        <button class="match-demo">@T("Try demo", "Essayer la démo")</button>
+                        <button class="match-take primary" hidden><RailIcon Name="camera" />@T("Take photo", "Prendre la photo")</button>
+                        <button class="match-split" hidden>@T("Compare", "Comparer")</button>
+                        <button class="match-overlay" aria-pressed="false" hidden>@T("Overlay", "Superposer")</button>
+                        <button class="match-retry" hidden>@T("Retake", "Reprendre")</button>
+                        <button class="match-exit" hidden>@T("Cancel", "Annuler")</button>
+                    </div>
+                    <p class="match-note" hidden></p>
+                </div>
+            }
             <h2>@Title</h2>
             <p>@Description</p>
             @if (Flat)

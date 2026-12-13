@@ -187,7 +187,9 @@ async function journey(page) {
     await family(page);
 
     await station(page, "Ellezelles");
-    await click(page, "The junction");
+    assert.equal(await button(page, "The junction").count(), 0);
+    await click(page.locator(".dock"), "History");
+    await click(page, "Punch the tickets →");
     for (const [to, line] of [["Flobecq", 87], ["Zottegem", 82]]) {
         await click(page.locator(".ticket").filter({ hasText: to }), "Line " + line);
     }
@@ -211,6 +213,8 @@ async function journey(page) {
 
     await station(page, "Ogy");
     await click(page, "Play puzzle →");
+    // Let the puzzle finish moving focus to its heading before holding Space.
+    await page.locator(".pz-ogy .pz-title:focus").waitFor();
     await button(page, "Hold to arrive").focus();
     await page.keyboard.down("Space");
     await button(page, "Someone on the platform").waitFor();

@@ -7,7 +7,7 @@ namespace souvenir.Components;
 
 public partial class StationHistory : IAsyncDisposable
 {
-    public enum Mode { Street, Site, End, Postcard, Panorama, Model, Conductor }
+    public enum Mode { Street, Site, End, Postcard, Model, Conductor }
 
     [Inject] private IJSRuntime JS { get; set; } = null!;
     [Parameter] public int Stop { get; set; }
@@ -24,8 +24,8 @@ public partial class StationHistory : IAsyncDisposable
     private Station Place => Station.All[Stop];
     private StationViews Views => StationViews.All[Place.Slug];
     private Mode DefaultPhotos => Views.Comparison == null ? Mode.Street : Mode.Postcard;
-    private bool Flat => mode is not (Mode.Panorama or Mode.Model);
-    private bool Split => mode is Mode.Street or Mode.Postcard or Mode.Site || mode is Mode.Panorama && Views.Panoramas.Length == 2;
+    private bool Flat => mode != Mode.Model;
+    private bool Split => mode is Mode.Street or Mode.Postcard or Mode.Site;
     private bool Cropped => Flat && Stop is 0 or 1;
     private StreetPhoto Earlier => mode == Mode.Street && Views.Other != null ? Views.Other : Views.Earlier;
     private StreetPhoto Recent => mode switch
@@ -36,34 +36,23 @@ public partial class StationHistory : IAsyncDisposable
     };
     private StreetPhoto[] Credits => mode switch
     {
-        Mode.Panorama => Views.Panoramas,
         Mode.Postcard or Mode.End => [Recent],
         _ => [Earlier, Recent]
     };
 
-    private string LeftLabel => mode switch
-    {
-        Mode.Postcard => RailwayLabel,
-        Mode.Panorama => Views.Panoramas[0].Label,
-        _ => Earlier.Label
-    };
+    private string LeftLabel => mode == Mode.Postcard ? RailwayLabel : Earlier.Label;
     private string RailwayLabel => Views.Square != null ? T("c. 1910","Vers 1910") : T("Railway era","Époque du rail");
-    private string RightLabel => mode == Mode.Panorama ? Views.Panoramas[1].Label : Recent.Label;
-    private string CanvasLabel => mode == Mode.Model ? T("3D station","Gare 3D") : T("Street panorama","Panorama de rue");
+    private string RightLabel => Recent.Label;
     private string Pressed(Mode option) => mode == option ? "true" : "false";
     private string Hint => mode switch
     {
         Mode.End => T("Trail end · 2025","Fin du parcours · 2025"),
         Mode.Model => T("Drag to look around. Pinch to zoom.", "Glissez pour regarder autour de vous. Pincez pour zoomer."),
-        Mode.Panorama when Split => T("Drag to look around. Slide the handle to compare.", "Glissez pour regarder autour de vous. Déplacez le curseur pour comparer."),
-        Mode.Panorama => T("Drag to explore the full panorama.", "Glissez pour explorer le panorama."),
-        _ => T("Slide the divider to compare.", "Glissez le curseur pour comparer.")
+        _ => T("Slide to compare. Can you find the same angle?", "Glissez pour comparer. À vous de retrouver le même angle !")
     };
     private string Title => mode switch
     {
         Mode.Model => T("The station in the postcards","La gare des cartes postales"),
-        Mode.Panorama when Stop == 1 => T("Winter to spring", "De l’hiver au printemps"),
-        Mode.Panorama => T("Rue Mont · December 2024", "Rue Mont · décembre 2024"),
         Mode.End => T("Crossing the N42", "La traversée de la N42"),
         Mode.Postcard => Views.Comparison!.Caption,
         _ => Stop switch
@@ -78,10 +67,6 @@ public partial class StationHistory : IAsyncDisposable
     {
         Mode.Model => T("The buildings follow the old postcards. Dimensions, colours and surroundings are estimates.",
             "Les bâtiments reprennent les cartes postales anciennes. Les dimensions, les couleurs et les environs sont estimés."),
-        Mode.Panorama when Stop == 1 => T("Follow the crossing to the trees. The two cameras were in opposite lanes, so nearby objects shift as you compare.",
-            "Suivez le passage jusqu’aux arbres. Les photos ont été prises depuis deux voies opposées. Les objets proches se décalent quand on compare."),
-        Mode.Panorama => T("Look for the red brick building at the crossing. This bicycle panorama tilts in places.",
-            "Repérez le bâtiment en briques rouges au carrefour. Ce panorama pris à vélo penche par endroits."),
         Mode.End => T("The route ends here, north of Lessines. The location of the Baraque Marcel postcard remains uncertain.",
             "Le parcours s’arrête ici, au nord de Lessines. Le lieu de la carte de Baraque Marcel reste incertain."),
         Mode.Site => T("The car park and the former track bed show two sides of the old station site.",
@@ -110,7 +95,6 @@ public partial class StationHistory : IAsyncDisposable
         mode = InitialMode switch
         {
             Mode.Model or Mode.Conductor when Views.HasModel => Mode.Model,
-            Mode.Panorama when Views.HasPanorama => Mode.Panorama,
             _ => DefaultPhotos
         };
         expanded = mode == Mode.Model && InitialMode == Mode.Conductor;
@@ -143,7 +127,7 @@ public partial class StationHistory : IAsyncDisposable
                 StateHasChanged();
                 return;
             }
-            await module.InvokeVoidAsync("open", id, root, Place.Slug, Views.Panoramas, Views.Bearing);
+            await module.InvokeVoidAsync("open", id, root, Place.Slug);
         }
         catch (JSException ex)
         {

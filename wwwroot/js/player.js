@@ -2,6 +2,13 @@ export { progress, save, turn, pass, invitation } from "./family.js";
 import { currentId } from "./family.js";
 
 export function language(requested) {
+    // A language in a shared link should follow a later switch on reload.
+    const url = new URL(location.href);
+    if ((requested === "en" || requested === "fr") && url.searchParams.has("lang") &&
+        url.searchParams.get("lang") !== requested) {
+        url.searchParams.set("lang", requested);
+        history.replaceState(history.state, "", url);
+    }
     let lang = requested;
     try {
         if (lang === "en" || lang === "fr") localStorage.setItem("souvenir.lang", lang);
