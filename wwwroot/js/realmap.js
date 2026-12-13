@@ -9,7 +9,7 @@ const T = (en, fr) => french() ? fr : en;
 
 let el, map, ready, routeFeature, landmarksApi, sample, stations, names, select, stationsApi, train, ownTrain;
 let distance = 0, direction = 1, follow = true, lastLeg = -1, gpsFix = null, hud, recenter, gpsDot;
-let idleTimer, lastCamera = 0, heading = 0, tilt = 50, tiltButton;
+let idleTimer, lastCamera = 0, heading = 0, tilt = 50, tiltButton, languageObserver;
 
 // "Like Google Maps but less detail" (Jelle): keep streets, street names, water
 // and their names, woods and parks; drop POIs, house numbers and 3D buildings.
@@ -201,10 +201,16 @@ function buildHud() {
     tiltButton = document.createElement("button");
     tiltButton.className = "llds-tilt";
     tiltButton.type = "button";
-    const label = () => { tiltButton.textContent = tilt ? "2D" : "3D"; tiltButton.setAttribute("aria-label", tilt ? T("Top-down view", "Vue de dessus") : T("Tilted view", "Vue inclinée")); };
-    tiltButton.onclick = () => { tilt = tilt ? 0 : 50; label(); map.easeTo({ pitch: tilt, duration: 600 }); };
+    const label = () => {
+        tiltButton.textContent = tilt ? T("Top down", "Vue de dessus") : T("Angled view", "Vue inclinée");
+    };
+    tiltButton.onclick = () => {
+        map.easeTo({ pitch: map.getPitch() > 0 ? 0 : 50, duration: 600 });
+    };
     label();
     map.on("pitchend", () => { tilt = Math.round(map.getPitch()); label(); });
+    languageObserver = new MutationObserver(() => { label(); renderHud(); });
+    languageObserver.observe(el.closest("main.journey"), {attributeFilter: ["lang"]});
     el.append(hud, recenter, tiltButton);
 }
 
@@ -242,7 +248,7 @@ function camera(animate) {
     const center = gpsFix && gpsFix.off > 40 ? [gpsFix.longitude, gpsFix.latitude] : at(distance);
     const now = performance.now();
     if (animate) map.easeTo({ center, bearing: heading, pitch: tilt, zoom: Math.max(map.getZoom(), 15), duration: 800 });
-    else if (now - lastCamera > 30) { lastCamera = now; map.jumpTo({ center, bearing: heading }); }
+    else if (!map.isEasing() && now - lastCamera > 30) { lastCamera = now; map.jumpTo({ center, bearing: heading }); }
 }
 
 export async function start(container, sampleFn, stationDistances, stationNames, onSelect, initial = 0) {
@@ -360,6 +366,7 @@ export function dispose() {
     gpsDot?.remove();
     hud?.remove();
     recenter?.remove();
+    languageObserver?.disconnect();
     tiltButton?.remove();
     map?.remove();
     map = stationsApi = landmarksApi = train = ownTrain = gpsDot = hud = recenter = tiltButton = gpsFix = null;

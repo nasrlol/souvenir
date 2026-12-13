@@ -45,8 +45,11 @@ async function visit(page) {
     await page.locator(".controls button:enabled").first().waitFor();
     assert.equal(await offer.locator("time").textContent(), "0:36");
     await click(page, "Dismiss film suggestion");
-    await click(page, "Route map");
-    await click(page, "Cab view");
+    assert.equal(await page.locator(".controls button").count(), 1);
+    await click(page, "Top down");
+    await page.waitForFunction(() => window.LLDS?.map?.getPitch() === 0);
+    await click(page, "Angled view");
+    await page.waitForFunction(() => window.LLDS.map.getPitch() > 45);
     assert.equal(await offer.count(),0, "Stay dismissed during a visit");
 
     await click(page, "Visit Ogy");

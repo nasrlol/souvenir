@@ -48,9 +48,11 @@ async function manual(page) {
     await throttle.click();
     await page.waitForFunction(() => parseInt(document.querySelector(".speed")?.textContent) >= 30);
     assert(Math.abs((await throttle.boundingBox()).y - atRest.y) <= 2, "Throttle moved on departure");
-    await click(page, "Carte");
-    await page.locator(".atlas.overview").waitFor();
-    await click(page, "Cabine");
+    assert.equal(await page.locator(".controls button").count(), 1);
+    await click(page, "Vue de dessus");
+    await page.waitForFunction(() => window.LLDS?.map?.getPitch() === 0);
+    await click(page, "Vue inclinée");
+    await page.waitForFunction(() => window.LLDS.map.getPitch() > 45);
     await panel.getByRole("heading", {name:"Flobecq → Ogy"}).waitFor({timeout:26000});
     assert.equal(parseInt(await panel.locator(".speed").innerText()), 0);
     assert.equal(await panel.locator(".brake").getAttribute("aria-pressed"), "true");

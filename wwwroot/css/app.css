@@ -39,7 +39,7 @@ body{margin:0;background:#ede7d6;color:var(--ink);font:400 16px Inter,system-ui,
 #cab:not([data-painted]){visibility:hidden}
 .atlas:not(.cab)~.backup,.atlas:has(#cab[data-painted])~.backup{display:none}
 .backup img{object-fit:cover}
-.controls{position:absolute;top:13px;left:13px;right:13px;pointer-events:none}
+.controls{position:absolute;top:65px;left:13px;right:13px;justify-content:flex-end;pointer-events:none}
 .controls button,.atlas nav button,.ride .sound,.time-tools button{pointer-events:auto;background:var(--paper);border-radius:24px;padding:0 13px;box-shadow:0 2px 6px #231f2026;font-size:13px}
 .controls button svg,.dock button svg,.sound svg{color:var(--olive)}
 .atlas nav button{position:absolute;transform:translate(-50%,-50%);padding:0 12px}
@@ -181,8 +181,6 @@ body:has(.journey>.sheet){overflow:hidden}
 @media(max-width:365px){
     .controls button{padding:0 8px;font-size:11.5px}
     .controls button svg{width:17px}
-    .controls button:last-child span{display:none}
-    .controls button:last-child{width:44px}
 }
 @media(max-height:650px){.viewport{--scene-height:248px}}
 @media(hover:hover){
@@ -239,15 +237,18 @@ body:has(.journey>.sheet){overflow:hidden}
 }
 
 /* Real map tracker (realmap.js) */
-.realmap{position:absolute;inset:0;width:100%;height:100%;background:#e8e4cf}
+/* Keep station marker stacking inside the map, below the walking controls. */
+.realmap .maplibregl-canvas-container{isolation:isolate}
+.atlas.map~.time-tools{bottom:38px}
+.realmap{isolation:isolate;position:absolute;inset:0;width:100%;height:100%;background:#e8e4cf}
 .realmap.failed::after{content:"Carte indisponible hors ligne";position:absolute;inset:auto 0 50%;text-align:center;color:var(--olive);font-size:14px}
 .atlas.map~.stop-here{top:auto;bottom:74px}
-.llds-hud{position:absolute;z-index:3;top:62px;left:13px;max-width:min(62%,260px);background:var(--paper);border-radius:14px;padding:7px 12px 8px;box-shadow:0 2px 8px #231f2033;pointer-events:none;line-height:1.2}
+.llds-hud{position:absolute;z-index:3;top:13px;left:13px;max-width:min(calc(100% - 156px),260px);background:var(--paper);border-radius:14px;padding:7px 12px 8px;box-shadow:0 2px 8px #231f2033;pointer-events:none;line-height:1.2}
 .llds-hud small{display:block;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--olive)}
-.llds-hud strong{display:block;font-size:16px;color:var(--ink);white-space:nowrap}
+.llds-hud strong{display:block;font-size:clamp(13px,4.2vw,16px);color:var(--ink);text-wrap:balance}
 .llds-hud .dist{display:flex;align-items:center;gap:3px;flex-wrap:wrap;font-size:12px;color:#5c5a4a;margin-top:2px}
 .llds-hud strong i{display:inline-grid;vertical-align:-2px;margin-right:2px;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;font-style:normal;font-weight:700;font-size:13px;transition:transform .3s}
-.llds-recenter{position:absolute;z-index:3;right:13px;bottom:74px;width:44px;height:44px;border-radius:50%;background:var(--paper);color:var(--olive);box-shadow:0 2px 6px #231f2040;display:grid;place-items:center;border:0;padding:0}
+.llds-recenter{position:absolute;z-index:3;right:13px;bottom:88px;width:44px;height:44px;border-radius:50%;background:var(--paper);color:var(--olive);box-shadow:0 2px 6px #231f2040;display:grid;place-items:center;border:0;padding:0}
 .llds-recenter[hidden]{display:none}
 .llds-train{position:relative;width:38px;height:38px;border-radius:50%;background:var(--ink);border:3px solid #fff;display:grid;place-items:center;box-shadow:0 2px 8px #0006}
 .llds-train .pulse{position:absolute;inset:-22px;border-radius:50%;background:#e4212722;border:1px solid #e4212755;animation:llds-pulse 2.4s ease-out infinite}
@@ -260,6 +261,11 @@ body:has(.journey>.sheet){overflow:hidden}
 .llds-stop span{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#a5432d;color:#fff;font-size:18px;box-shadow:0 2px 5px #0005}
 .llds-stop b{margin-top:3px;background:var(--ink);color:#fff;font-size:12px;padding:2px 8px;border-radius:10px;white-space:nowrap}
 .realmap .maplibregl-ctrl-attrib{font-size:10px}
-.llds-tilt{position:absolute;z-index:3;top:62px;right:13px;width:44px;height:44px;border-radius:50%;background:var(--paper);color:var(--olive);font:700 13px Inter,system-ui,sans-serif;box-shadow:0 2px 6px #231f2040;border:0;padding:0}
+.ride .llds-tilt{position:absolute;z-index:3;top:13px;right:13px;min-height:44px;padding:0 14px;border-radius:24px;background:var(--paper);color:var(--ink);font-size:13px;box-shadow:0 2px 6px #231f2040}
+.ride .llds-recenter{background:var(--paper);color:var(--olive);border-radius:50%}
+@media(max-width:350px){
+    .llds-hud{padding-inline:8px}
+    .ride .llds-tilt{font-size:12px;padding-inline:11px}
+}
 .llds-gps{opacity:.6}
 .llds-gps.near{opacity:0}

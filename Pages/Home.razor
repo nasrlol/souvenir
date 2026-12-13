@@ -59,12 +59,6 @@
         <div class="viewport">
             <TrailMap Locale="@T("en", "fr")" Selected="stop" OnSelect="VisitStation" Mode="@view" />
             <div class="controls">
-                <button aria-pressed="@(view == "cab" ? "true" : "false")" disabled="@(!loaded)" @onclick='() => View("cab")'>
-                    <RailIcon Name="map" /> @(view == "cab" ? T("Map","Carte") : T("Cab view","Cabine"))
-                </button>
-                <button aria-pressed="@(view == "explore" ? "true" : "false")" disabled="@(!loaded)" @onclick='() => View("explore")'>
-                    <RailIcon Name="compass" /> @(view == "explore" ? T("Map","Carte") : T("Explore","Explorer"))
-                </button>
                 @if (manual)
                 {
                     <button class="exit-demo" @onclick="EndDemo">@T("Exit demo", "Quitter la démo")</button>
