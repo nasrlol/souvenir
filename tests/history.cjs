@@ -46,7 +46,7 @@ async function postcard(p, stop) {
 }
 
 async function camera(p, stop) {
-    await open(sheet(p), "Camera");
+    await open(sheet(p), await sheet(p).locator(".model").count() ? "Camera" : "Photo tools");
     const shutter = p.locator(".shutter[open]");
     await source(shutter.locator(".sh-past img"), stop.platform);
     await open(shutter, "Open camera");
@@ -90,6 +90,128 @@ async function camera(p, stop) {
         await p.waitForFunction(t => t.readyState === "ended", track);
     } finally {
         await track.dispose();
+    }
+}
+
+async function cutout(history) {
+    const layer = history.locator(".match-station");
+    await layer.waitFor();
+    // Both transparent surroundings and an opaque building must be present.
+    const coverage = await layer.evaluate(c => {
+        const pixels = c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+        let solid = 0;
+        for (let i=3; i<pixels.length; i+=4) if (pixels[i] === 255) solid++;
+        return solid / (c.width * c.height);
+    });
+    assert(coverage > .04 && coverage < .5, "isolated station");
+    return layer;
+}
+
+async function demo(p) {
+    const history = sheet(p);
+    const original = await history.locator(".date-slider").inputValue();
+    await open(history,"Try demo");
+    const layer = await cutout(history);
+    const dial = history.getByRole("slider", {name:"Station size"});
+    assert.equal(await history.locator(".match-live").evaluate(v => v.srcObject), null);
+    assert.equal(await history.locator(".view-old").isVisible(), false);
+    assert.equal(await history.locator(".match-shot").isVisible(), false);
+    await open(history,"Take photo");
+    await history.locator('[data-result="different"]').waitFor();
+    await open(history,"Retake");
+    if (await history.getAttribute("data-place") === "ogy") {
+        const portrait = p.viewportSize();
+        await p.setViewportSize({width:844,height:390});
+        await p.waitForFunction(() => document.querySelector(".match-station").clientWidth > 400);
+        const frame = await layer.boundingBox();
+        const shutter = await button(history,"Take photo").boundingBox();
+        assert(frame.y >= 0 && shutter.y + shutter.height <= 390, "landscape framing and shutter");
+        await p.mouse.move(frame.x + frame.width * .5, frame.y + frame.height * .45);
+        await p.mouse.down();
+        await p.mouse.move(frame.x + frame.width * .66, frame.y + frame.height * .45, {steps:6});
+        await p.mouse.up();
+        await p.setViewportSize(portrait);
+    } else {
+        await layer.press("Home");
+    }
+    await dial.press("ArrowRight");
+    assert.equal(await dial.inputValue(), "101");
+    await open(history,"Take photo");
+    await history.locator('[data-result="close"]').waitFor();
+    const opacity = history.getByRole("slider", {name:"Station opacity"});
+    await opacity.press("Home");
+    assert.equal(await layer.evaluate(e => getComputedStyle(e).opacity), "0");
+    assert.equal(await history.locator(".match-shot").isVisible(), true);
+    await opacity.press("End");
+    assert.equal(await layer.evaluate(e => getComputedStyle(e).opacity), "1");
+    await open(history,"Compare");
+    assert.equal(await layer.isVisible(), false);
+    assert.equal(await history.locator(".date-pair span").last().innerText(),"Demo");
+    await open(history,"Overlay");
+    assert.equal(await layer.isVisible(), true);
+    await open(history,"Done");
+    const divider = history.locator(".date-slider");
+    assert.equal(await divider.inputValue(), original);
+    assert.equal(await layer.evaluate(c => c.width),0);
+    assert.equal(await history.locator(".match-shot").evaluate(c => c.width),0);
+    assert.equal(await history.evaluate(el => el.scrollWidth > el.clientWidth),false);
+}
+
+async function photoMatch(p) {
+    const history = sheet(p);
+    const video = history.locator(".match-live");
+    await demo(p);
+    await open(history,"Live camera");
+    await button(history,"Take photo").waitFor();
+    const layer = await cutout(history);
+    const before = await layer.evaluate(c => c.toDataURL());
+    await layer.press("ArrowUp");
+    await layer.press("ArrowLeft");
+    assert.notEqual(await layer.evaluate(c => c.toDataURL()), before);
+    const placed = await layer.evaluate(c => c.toDataURL());
+    const track = await video.evaluateHandle(v => v.srcObject.getVideoTracks()[0]);
+    await open(history,"Take photo");
+    assert.equal(await track.evaluate(t => t.readyState),"ended");
+    assert.equal(await layer.evaluate(c => c.toDataURL()), placed);
+    assert.equal(await history.locator(".date-pair span").last().innerText(),"Your photo");
+    await history.locator('[data-result="different"]').waitFor();
+    await open(history,"Retake");
+    await button(history,"Take photo").waitFor();
+    const next = await video.evaluateHandle(v => v.srcObject.getVideoTracks()[0]);
+    await open(history,"2024 ↔ 2025");
+    await waitFor(p,"street");
+    await p.waitForFunction(t => t.readyState === "ended", next);
+    await open(history,ellezelles.label);
+    await postcard(p,ellezelles);
+    await track.dispose();
+    await next.dispose();
+
+    // Feed the reference photo through the live video path. No real camera,
+    // GPS, account or network service is needed to exercise a positive match.
+    await p.evaluate(() => {
+        navigator.mediaDevices.getUserMedia = async () => {
+            const image = document.querySelector(".view-new img");
+            const canvas = document.createElement("canvas");
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            canvas.getContext("2d").drawImage(image, 0, 0);
+            return canvas.captureStream(10);
+        };
+    });
+    try {
+        await open(history,"Live camera");
+        await open(history,"Take photo");
+        await history.locator('[data-result="close"]').waitFor();
+        await open(history,"Done");
+        await p.evaluate(() => {
+            navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Denied","NotAllowedError"); };
+        });
+        await open(history,"Live camera");
+        await history.getByText(/Camera blocked/).waitFor();
+        await open(history,"Try demo");
+        await open(history,"Cancel");
+    } finally {
+        await p.evaluate(() => { delete navigator.mediaDevices.getUserMedia; });
     }
 }
 
@@ -148,9 +270,8 @@ async function run(browser) {
         await pair(p, "site", "2020 ↔ 2025", "street/ellezelles-2020.webp", "street/ellezelles-2025.webp");
         await open(sheet(p),ellezelles.label);
         await postcard(p, ellezelles);
-        await open(sheet(p),"360°");
-        await scene(p,"panorama");
-        assert.equal(await sheet(p).getByRole("slider").count(),0);
+        assert.equal(await button(sheet(p),"360°").count(),0);
+        await photoMatch(p);
         await open(sheet(p),"3D station");
         await scene(p,"model");
         await camera(p, ellezelles);
@@ -163,16 +284,13 @@ async function run(browser) {
         await open(sheet(p),"2020 ↔ 2025");
         await pair(p, "street", "2020 ↔ 2025", "street/flobecq-2020.webp", "street/flobecq-2025.webp");
         await camera(p, flobecq);
-        await open(sheet(p),"360°");
-        await scene(p,"panorama");
-        await compare(p);
+        assert.equal(await button(sheet(p),"360°").count(),0);
         await p.setViewportSize({width:320,height:568});
         await open(sheet(p),"3D station");
         await scene(p,"model");
         await open(sheet(p),"Photos");
         await postcard(p, flobecq);
-        await open(sheet(p),"360°");
-        await open(sheet(p),"Photos");
+        await demo(p);
         await postcard(p, flobecq);
         await p.keyboard.press("Escape");
         await sheet(p).waitFor({state:"detached"});
@@ -182,11 +300,13 @@ async function run(browser) {
         assert.equal(await button(sheet(p),"360°").count(),0);
         await open(sheet(p),"Photos");
         await postcard(p, ogy);
+        await demo(p);
         await open(sheet(p),"By 2023 ↔ 2025");
         await pair(p, "street", "By 2023 ↔ 2025", "street/ogy-archive.webp", "street/ogy-2025.webp");
         await camera(p, ogy);
         await go(p,"lessines","3d");
         await pair(p, "street", "By 2023 ↔ 2025", "street/lessines-archive.webp", "street/lessines-2025.webp");
+        assert.equal(await sheet(p).locator(".match-station").count(),0);
         assert.match(await sheet(p).locator("header small").textContent(), /Recent views/);
         assert.deepEqual(await sheet(p).locator(".date-options button").allTextContents(), ["By 2023 ↔ 2025", "N42 · 2025"]);
         assert.equal(await sheet(p).getByRole("button",{name:/3D|Camera|360|Postcard|Railway era/}).count(),0);
@@ -203,7 +323,8 @@ async function run(browser) {
             };
         });
         await go(p,"flobecq","360");
-        await waitFor(p,"panorama");
+        await postcard(p, flobecq); // Old panorama bookmarks now open Photos.
+        await demo(p);
         await compare(p);
         await open(sheet(p),"3D station");
         await waitFor(p,"model","failed");
@@ -211,7 +332,7 @@ async function run(browser) {
         await postcard(p, flobecq);
         assert.deepEqual(errors,[]);
         assert.equal(await p.locator("#blazor-error-ui").isVisible(),false);
-        console.log("Postcards, recent views, 360° controls, 3D stations, live and frozen camera angles, release and WebGL fallback passed.");
+        console.log("Postcards, recent views, photo capture, angle demo, 3D stations, live and frozen camera angles, release and WebGL fallback passed.");
     } catch (e) {
         console.error(errors, await p.locator("body").ariaSnapshot());
         throw e;

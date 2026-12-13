@@ -64,7 +64,6 @@ public partial class Home : IAsyncDisposable
         {
             "3d" => StationHistory.Mode.Model,
             "gaston" => StationHistory.Mode.Conductor,
-            "360" => StationHistory.Mode.Panorama,
             _ => StationHistory.Mode.Street
         };
     }
