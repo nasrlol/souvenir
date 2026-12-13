@@ -18,7 +18,6 @@ public partial class LinePicker : IAsyncDisposable
     [Parameter] public EventCallback OnClose { get; set; }
     public readonly record struct Boarding(int Stop, bool Reverse, bool Manual = false);
 
-    private ElementReference settings;
     private IJSObjectReference? gps;
     private RailLine? detail;
     private bool cover, searching, refocus, disposed, mapFailed;

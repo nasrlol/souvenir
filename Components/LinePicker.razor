@@ -20,51 +20,60 @@
                 <button class="return" @onclick="Back" aria-label="@(detail != null ? T("All lines","Toutes les lignes") : Boarded ? T("Back to train","Retour au train") : T("Welcome","Accueil"))">
                     <svg width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.5 2 9l7.5 7.5"/></svg>
                 </button>
-                <svg viewBox="0 0 260 12" aria-hidden="true">
-                    <path d="M6 6h246" stroke="#f6a1a7" stroke-width="2"/>
-                    @for (int i=0; i<7; i++)
-                    {
-                        var active = i < (detail == null ? 2 : 3);
-                        <circle cx="@(6+41*i)" cy="6" r="5" fill="@(active ? "#E42127" : "#FFFDF2")" stroke="@(active ? "#E42127" : "#F6A1A7")" stroke-width="1.6"/>
-                    }
-                </svg>
+                @if (detail == null)
+                {
+                    <span>@T("Step 2 of 7", "Étape 2 sur 7")</span>
+                    <button class="language" lang="@(French ? "en" : "fr")" @onclick="OnLanguage">@(French ? "English" : "Français")</button>
+                }
+                else
+                {
+                    <svg viewBox="0 0 260 12" aria-hidden="true">
+                        <path d="M6 6h246" stroke="#f6a1a7" stroke-width="2"/>
+                        @for (int i=0; i<7; i++)
+                        {
+                            var active = i < 3;
+                            <circle cx="@(6+41*i)" cy="6" r="5" fill="@(active ? "#E42127" : "#FFFDF2")" stroke="@(active ? "#E42127" : "#F6A1A7")" stroke-width="1.6"/>
+                        }
+                    </svg>
+                }
             </div>
             @if (detail == null)
             {
-                <h1 id="lines-heading">@T("Your line?", "Votre ligne ?")</h1>
-                <button class="near" @onclick="Find" disabled="@(searching || Route is null)">
-                    <svg width="16" height="19" viewBox="0 0 16 19" fill="none" stroke="#77732f" stroke-width="1.7">
-                        <path d="M8 1.2c3.2 0 6 2.6 6 5.9 0 4.4-6 10.7-6 10.7S2 11.5 2 7.1C2 3.8 4.8 1.2 8 1.2Z"/>
-                        <circle cx="8" cy="7" r="2.2"/>
-                    </svg>
-                    <span role="status">@(searching ? T("Locating…","Recherche en cours…") : Location ?? T("How far away is the L87?", "À quelle distance est la L87 ?"))</span>
-                </button>
+                var featured = Network.Single(route => route.Playable);
+                <h1 id="lines-heading">@T("Choose your adventure", "Choisissez votre aventure")</h1>
                 <nav aria-label="@T("Train lines","Lignes ferroviaires")" class="routes">
-                    @foreach (var line in Network)
-                    {
-                        var h = line.Playable ? 90 : 74;
-                        <button class="route-card @(line.Playable ? "recommended" : "")" @onclick="() => Open(line)">
-                            <svg viewBox="0 0 328 @h" fill="none" preserveAspectRatio="none" aria-hidden="true">
-                                <rect x="1.4" y="1.4" width="325.2" height="@(line.Playable ? "87.2" : "71.2")" rx="13" stroke="currentColor" stroke-width="2.6" stroke-dasharray="@line.Dashes" stroke-dashoffset="@line.Offset" stroke-linecap="round"/>
+                    <div class="ticket">
+                        <button class="route-card recommended" @onclick="() => Open(featured)">
+                            <span class="route-name">
+                                @T("Interactive route", "Parcours interactif")
+                                <strong>@featured.Id</strong>
+                            </span>
+                            <span class="destination">@featured.Name.Replace(" - ", " → ")</span>
+                            <img src="puzzles/img/ellezelles-la-gare-1906.jpg" alt="" />
+                            <span class="route-meta">@featured.Subtitle</span>
+                            <span class="view-route">@T("View route", "Voir le parcours") <span aria-hidden="true">→</span></span>
+                        </button>
+                        <button class="near" @onclick="Find" disabled="@(searching || Route is null)">
+                            <svg width="16" height="19" viewBox="0 0 16 19" fill="none" stroke="#77732f" stroke-width="1.7">
+                                <path d="M8 1.2c3.2 0 6 2.6 6 5.9 0 4.4-6 10.7-6 10.7S2 11.5 2 7.1C2 3.8 4.8 1.2 8 1.2Z"/>
+                                <circle cx="8" cy="7" r="2.2"/>
                             </svg>
-                            <img src="lines/@(line.Id).webp" width="76" height="54" alt="" />
-                            <span class="route-name"><strong>@line.Id</strong><i>@line.Name</i></span>
-                            <span class="route-meta">@line.Subtitle</span>
-                            @if (line.Playable)
-                            {
-                                <span class="suggested">@(Earned > 0 ? T("Play","Jouer") : T("Suggested","Suggérée"))</span>
-                            }
-                            <span class="mark" aria-hidden="true" style="left:@(line.Mark)px">@line.Arrow</span>
+                            <span role="status">@(searching ? T("Locating…","Recherche en cours…") : Location ?? T("How far away is the L87?", "À quelle distance est la L87 ?"))</span>
+                        </button>
+                    </div>
+                    <h2>@T("Other lines · Route guides", "Autres lignes · Fiches parcours")</h2>
+                    @foreach (var line in Network.Where(route => !route.Playable))
+                    {
+                        <button class="route-card guide-row" @onclick="() => Open(line)">
+                            <img src="lines/@(line.Id).webp" width="56" height="44" alt="" />
+                            <span class="route-name">
+                                @line.Name
+                                <span><strong>@line.Id</strong> · @(French ? line.Length : line.Length.Replace(',', '.')) km</span>
+                            </span>
+                            <span aria-hidden="true">›</span>
                         </button>
                     }
                 </nav>
-                <button class="more" @onclick="async () => await settings.FocusAsync()" aria-label="@T("Language and information", "Langue et informations")">
-                    <svg width="54" height="34" viewBox="0 0 54 34" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l21 11L48 6M6 17l21 11 21-11"/></svg>
-                </button>
-                <footer @ref="settings" tabindex="-1">
-                    <button class="language" lang="@(French ? "en" : "fr")" @onclick="OnLanguage">@(French ? "English" : "Français")</button>
-                    <p>@T("Play on the L87. The other four lines have route guides. The thumbnails illustrate the railway era.", "Jouez sur la L87. Les quatre autres lignes proposent des fiches de balade. Les vignettes illustrent l’époque du train.")</p>
-                </footer>
             }
             else
             {
