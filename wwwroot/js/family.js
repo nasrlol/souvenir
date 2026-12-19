@@ -24,6 +24,9 @@ function profile(name) {
     return { player: randomId(), name, cards: [] };
 }
 export function defaultEndpoint() {
+    // A static host without the API sets <meta name="api" content="">.
+    const configured = document.querySelector('meta[name="api"]')?.content;
+    if (configured !== undefined) return configured;
     if (location.hostname === "localhost") return "http://localhost:5162";
     // The Android WebView origin serves packaged files only.
     if (location.hostname === "0.0.0.1" || location.protocol !== "https:") return "";

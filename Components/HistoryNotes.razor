@@ -18,7 +18,7 @@
     {
         var place = Station.All[Stop].Name;
         var origin = Stop is 0 or 2 ? $"d’{place}" : $"de {place}";
-        var archive = $"/parcours-historique?station={Station.All[Stop].Slug}&lang={T("en", "fr")}";
+        var archive = $"parcours-historique?station={Station.All[Stop].Slug}&lang={T("en", "fr")}";
         <p><a href="@archive">@T($"Browse the {place} postcards", $"Voir les cartes postales {origin}") →</a></p>
     }
 
